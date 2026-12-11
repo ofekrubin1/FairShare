@@ -8,3 +8,5 @@ dist/
 firebase-debug.*.log
 service-account*.json
 migration/
+FairShare.bundle
+FairShare-code.zip
