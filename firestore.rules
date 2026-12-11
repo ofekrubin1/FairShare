@@ -1,0 +1,71 @@
+rules_version = '2';
+
+// FairShare security rules.
+// Roles live in households/{hid}/members/{uid}.role:
+//   admin = created the board (manages people and join codes)
+//   edit  = partner (adds and changes events and settings)
+//   view  = wider family (read only)
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function memberPath(hid) { return /databases/$(database)/documents/households/$(hid)/members/$(request.auth.uid); }
+    function isMember(hid) { return signedIn() && exists(memberPath(hid)); }
+    function myRole(hid) { return get(memberPath(hid)).data.role; }
+    function canEdit(hid) { return isMember(hid) && myRole(hid) in ['admin', 'edit']; }
+    function isAdmin(hid) { return isMember(hid) && myRole(hid) == 'admin'; }
+    function codeDoc(code) { return get(/databases/$(database)/documents/joinCodes/$(code)).data; }
+
+    // Each person's pointer to the board they belong to.
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Join codes are read one at a time by their exact value, never listed.
+    match /joinCodes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['hid', 'role'])
+        && request.resource.data.role in ['edit', 'view']
+        && getAfter(/databases/$(database)/documents/households/$(request.resource.data.hid)/members/$(request.auth.uid)).data.role == 'admin';
+      allow delete: if isAdmin(resource.data.hid);
+      allow update: if false;
+    }
+
+    match /households/{hid} {
+      allow read: if isMember(hid);
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid;
+      // Editors change names, colours and rotation rules; only the admin touches owner and codes.
+      allow update: if isAdmin(hid)
+        || (canEdit(hid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['owner', 'codeEdit', 'codeView']));
+      allow delete: if false;
+
+      match /members/{uid} {
+        allow read: if isMember(hid);
+        allow create: if signedIn() && request.auth.uid == uid && (
+          // The creator becomes admin, only in the same write that creates the board.
+          (request.resource.data.role == 'admin'
+            && !exists(/databases/$(database)/documents/households/$(hid))
+            && getAfter(/databases/$(database)/documents/households/$(hid)).data.owner == uid)
+          // Everyone else joins with a valid code, and gets exactly that code's role.
+          || (request.resource.data.role in ['edit', 'view']
+            && codeDoc(request.resource.data.code).hid == hid
+            && codeDoc(request.resource.data.code).role == request.resource.data.role)
+        );
+        // The admin changes other people's role (never to admin).
+        allow update: if isAdmin(hid) && uid != request.auth.uid
+          && request.resource.data.role in ['edit', 'view']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']);
+        // The admin removes others; anyone but the admin may leave.
+        allow delete: if (isAdmin(hid) && uid != request.auth.uid)
+          || (signedIn() && request.auth.uid == uid && resource.data.role != 'admin');
+      }
+
+      match /events/{eventId} {
+        allow read: if isMember(hid);
+        allow write: if canEdit(hid);
+      }
+    }
+  }
+}

@@ -1,0 +1,74 @@
+# FairShare
+
+כל האירועים של המשפחה במקום אחד: איפה הייתם בכל חג ושבת, מי הבא בתור לפי הסבב בין שתי המשפחות, ורשימת חתונות עם מתנות.
+האפליקציה היא PWA (מתקינים אותה מהדפדפן למסך הבית), עם התחברות Google ושיתוף לפי קוד הצטרפות: קוד עריכה לבן/בת הזוג וקוד צפייה למשפחה המורחבת.
+
+## מבנה
+
+| מה | איפה |
+|---|---|
+| ממשק | `index.html`, `src/main.js`, `src/styles.css` |
+| כל הקריאות ל־Firebase | `src/firebase.js` |
+| חוקי אבטחה (מי רואה ומי עורך) | `firestore.rules` |
+| PWA (manifest, service worker, אייקונים) | `public/` |
+| בדיקות | `tests/` |
+
+**Vite** הוא כלי הפיתוח והבנייה. `npm run dev` מריץ את האפליקציה מקומית, ו־`npm run build` אורז אותה לתיקייה `dist` שעולה ל־Firebase Hosting.
+
+## הקמה חד־פעמית של Firebase
+
+1. ב־[Firebase Console](https://console.firebase.google.com) יוצרים פרויקט חדש.
+2. **Authentication** ← Sign-in method ← מפעילים את **Google**.
+3. **Firestore Database** ← Create database (Production mode, מיקום `eur3` או `europe-west1`).
+4. Project settings ← General ← **Add app ← Web**. את ערכי ה־config מעתיקים לקובץ `.env.local` (מעתיקים את `.env.example` וממלאים).
+5. ב־`.firebaserc` מחליפים את `your-firebase-project-id` במזהה הפרויקט.
+6. מתקינים ומתחברים:
+   ```bash
+   npm install
+   npm install -g firebase-tools
+   firebase login
+   ```
+
+## פרישה (רק ידנית)
+
+```bash
+npm run deploy
+```
+
+הפקודה בונה את האפליקציה ומעלה את האתר ואת חוקי האבטחה. אין פרישה אוטומטית: דחיפה לגיטהאב לא משנה את האתר.
+אחרי הפרישה הראשונה מוסיפים את הדומיין של האתר (`<project>.web.app`) ב־Authentication ← Settings ← Authorized domains, אם הוא לא שם כבר.
+
+## מעבר מהגרסה הקודמת (ה־MVP)
+
+1. נכנסים לאתר החדש, מתחברים עם Google ולוחצים "פתיחת לוח חדש למשפחה שלנו".
+2. הגדרות ← נתונים ← **ייבוא מהגרסה הקודמת**, ובוחרים את קובץ ה־JSON שיוצא מה־MVP.
+   הייבוא מעלה את שמות המשפחות, הצבעים, חוקי הסבב וכל הרישומים.
+3. בהגדרות שולחים בוואטסאפ את קוד העריכה לבן/בת הזוג ואת קוד הצפייה למשפחה.
+
+הקובץ עם הנתונים האמיתיים לא נשמר בריפו (התיקייה `migration/` מוחרגת ב־`.gitignore`).
+
+## פיתוח מקומי עם אמולטורים
+
+אפשר לעבוד בלי לגעת בנתונים האמיתיים. יוצרים את `.env.development.local` עם:
+
+```
+VITE_FIREBASE_API_KEY=demo-key
+VITE_FIREBASE_AUTH_DOMAIN=demo-fairshare.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=demo-fairshare
+VITE_FIREBASE_APP_ID=demo-app
+VITE_USE_EMULATORS=1
+```
+
+```bash
+firebase emulators:start --only auth,firestore --project demo-fairshare   # טרמינל 1
+npm run dev                                                               # טרמינל 2
+```
+
+האמולטורים פעילים רק ב־`npm run dev`, ואף פעם לא בבנייה לפרודקשן.
+
+## בדיקות
+
+```bash
+npm test                  # חוקי האבטחה: זרים חסומים, צפייה בלבד לא כותבת, רק מנהל מנהל הרשאות
+node tests/ui-smoke.cjs   # בדיקת ממשק מלאה (צריך אמולטורים + npm run dev)
+```

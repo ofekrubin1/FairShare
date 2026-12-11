@@ -1,0 +1,415 @@
+import './styles.css';
+import { configured, login, logout, watchAuth, getHouseholdId, clearHousehold, createHousehold, joinWithCode, subscribe,
+  saveEvent, deleteEvent, saveConfig, setRole, removeMember, rotateCode, saveEvents, deleteEvents } from './firebase.js';
+
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const isoL=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const isoU=t=>{const d=new Date(t);return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())};
+const dayN=s=>{const[y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)/864e5};
+const addD=(s,n)=>isoU((dayN(s)+n)*864e5);
+const TODAY=isoL(new Date());
+const yr=s=>+s.slice(0,4);
+const wdF=new Intl.DateTimeFormat('he',{weekday:'short',timeZone:'UTC'});
+const fmt=s=>{const[y,m,d]=s.split('-');return wdF.format(new Date(dayN(s)*864e5))+' '+(+d)+'.'+(+m)+'.'+y.slice(2)};
+const until=s=>{const n=dayN(s)-dayN(TODAY);return n===0?'היום':n===1?'מחר':n===-1?'אתמול':n>0?'בעוד '+n+' ימים':'לפני '+(-n)+' ימים'};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const APP_URL=location.origin;
+const ORD=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שביעי','שמיני'];
+
+/* ev:false = gathering at the end of the day itself (break fast); otherwise the evening before.
+   nights: holidays with more than one evening. rh: both evenings are in the rotation. han: any of 8 candles can be logged. */
+const HOL=[
+{k:'rh',n:'ראש השנה',m:'Tishri',d:1,r:'alt',nights:2},
+{k:'yk',n:'יום כיפור',sub:'שבירת הצום',m:'Tishri',d:10,r:'alt',ev:false},
+{k:'suk',n:'סוכות',m:'Tishri',d:15,r:'alt'},
+{k:'st',n:'שמחת תורה',m:'Tishri',d:22,r:'none'},
+{k:'han',n:'חנוכה',m:'Kislev',d:25,r:'none',nights:8},
+{k:'pur',n:'פורים',m:['Adar','Adar II'],d:14,r:'none'},
+{k:'pes',n:'פסח',sub:'ליל הסדר',m:'Nisan',d:15,r:'alt'},
+{k:'pes7',n:'שביעי של פסח',m:'Nisan',d:21,r:'alt'},
+{k:'atz',n:'יום העצמאות',m:'Iyar',d:5,r:'none'},
+{k:'shav',n:'שבועות',m:'Sivan',d:6,r:'alt'}];
+const HM=Object.fromEntries(HOL.map(h=>[h.k,h]));
+const CATS=[{k:'hol',n:'חג'},{k:'shab',n:'שבת'},{k:'wed',n:'חתונה'},{k:'fam',n:'אירוע משפחתי'},{k:'bday',n:'יום הולדת'},{k:'oth',n:'אחר'}];
+const CM=Object.fromEntries(CATS.map(c=>[c.k,c.n]));
+const COLORS=['#2563eb','#e8731a','#0f9d8a','#c0347a','#7c4dcc','#b8860b'];
+const RULES=[['alt','מתחלף כל שנה'],['A','תמיד אצל א׳'],['B','תמיד אצל ב׳'],['none','לא בסבב']];
+const STAT=[['invited','הוזמנו'],['yes','אישרנו הגעה'],['no','לא מגיעים']];
+const ROLES={admin:'מנהל',edit:'עריכה',view:'צפייה בלבד'};
+const nightLab=(k,n)=>k==='rh'?'ערב '+ORD[n-1]:k==='han'?'נר '+ORD[n-1]:'';
+const hasN=k=>HM[k]?.nights>1;
+const holName=(k,n)=>(HM[k]?.n||'חג')+(hasN(k)?' · '+nightLab(k,n||1):'');
+const evening=(k,date)=>HM[k]?.ev===false?date:addD(date,-1);
+const whenTxt=(k,date)=>fmt(evening(k,date))+' בערב';
+
+/* Hebrew calendar: holiday dates computed by the browser, 5 years back and 12 ahead */
+const OCC=[];
+try{
+const hf=new Intl.DateTimeFormat('en-u-ca-hebrew',{day:'numeric',month:'long',timeZone:'UTC'});
+const Y0=yr(TODAY)-5,Y1=yr(TODAY)+12;
+for(let t=Date.UTC(Y0,0,1);t<Date.UTC(Y1,0,1);t+=864e5){
+const p=hf.formatToParts(new Date(t));const m=p.find(x=>x.type==='month').value,d=+p.find(x=>x.type==='day').value;
+for(const h of HOL){if(h.d===d&&(Array.isArray(h.m)?h.m.includes(m):h.m===m)){let tt=t;
+if(h.k==='atz'){const w=new Date(t).getUTCDay();if(w===5)tt-=864e5;else if(w===6)tt-=2*864e5;else if(w===1)tt+=864e5}
+OCC.push({k:h.k,n:1,date:isoU(tt)});
+if(h.k==='rh')OCC.push({k:h.k,n:2,date:isoU(tt+864e5)})}}}
+}catch(e){}
+
+/* ---------- state ---------- */
+const DEF={fam:{A:{n:'משפחה א׳',c:COLORS[0]},B:{n:'משפחה ב׳',c:COLORS[1]}},rules:{},codeEdit:'',codeView:'',demo:false};
+/* phase: boot (auth unknown) · out (landing) · loading · onboard (signed in, no household yet) · ready */
+let cfg=structuredClone(DEF),EV={},MEM={},authUser=null,me=null,hid=null,phase='boot',tab='home',ready=false,unsub=null,stale=false;
+let LF={cat:'all',hol:'all',wed:'up',view:'list'};
+try{const s=JSON.parse(localStorage.getItem('sv-ui')||'null');if(s){tab=['home','log','set'].includes(s.tab)?s.tab:tab;Object.assign(LF,s.lf||{})}}catch(e){}
+const saveUI=()=>{try{localStorage.setItem('sv-ui',JSON.stringify({tab,lf:LF}))}catch(e){}};
+const showLand=()=>{const out=phase==='out';document.body.classList.toggle('out',out);if(out)setTimeout(landLoop,300)};
+
+/* role: admin (created the board), edit (partner), view (wider family) */
+const role=()=>MEM[me]?.role||null;
+const isAdmin=()=>role()==='admin';
+const ro=()=>role()==='view';
+const needJoin=()=>phase==='onboard';
+
+const evs=()=>Object.values(EV);
+const rule=k=>cfg.rules?.[k]||HM[k].r;
+const fam=h=>cfg.fam?.[h]||DEF.fam[h];
+const short=h=>fam(h).n.replace(/^משפחת\s+/,'');
+const other=h=>h==='A'?'B':'A';
+const hName=(h,e)=>h==='A'||h==='B'?fam(h).n:h==='home'?'בבית':h==='oth'?(e?.place||'אחר'):'?';
+const atName=(h,e)=>h==='home'?'בבית':h==='A'||h==='B'?'אצל '+fam(h).n:hName(h,e);
+const hCol=h=>h==='A'||h==='B'?fam(h).c:h==='home'?'var(--home)':h==='oth'?'var(--oth)':'#999';
+const title=e=>e.cat==='hol'?holName(e.hol,e.n):e.cat==='shab'?'שבת':(e.title||CM[e.cat]);
+const byDate=(a,b)=>a.date<b.date?-1:a.date>b.date?1:0;
+const nOf=e=>e.n||1;
+
+function actual(k,n,date){
+if(k==='han')return evs().filter(e=>e.cat==='hol'&&e.hol==='han'&&dayN(e.date)>=dayN(date)-1&&dayN(e.date)<=dayN(date)+8).sort(byDate)[0];
+return evs().find(e=>e.cat==='hol'&&e.hol===k&&nOf(e)===n&&Math.abs(dayN(e.date)-dayN(date))<=3)}
+function predict(k,n,date){
+const r=rule(k);
+if(r==='A'||r==='B')return{h:r,why:'לפי ההגדרות: תמיד אצל '+fam(r).n};
+if(r==='none')return null;
+const prev=evs().filter(e=>e.cat==='hol'&&e.hol===k&&(k==='han'||nOf(e)===n)&&(e.host==='A'||e.host==='B')&&dayN(e.date)<dayN(date)-3).sort(byDate).pop();
+if(!prev)return{h:null,why:'אין עדיין היסטוריה לחג הזה'};
+const cnt=OCC.filter(o=>o.k===k&&o.n===n&&dayN(o.date)>dayN(prev.date)+3&&dayN(o.date)<=dayN(date)+3).length;
+return{h:cnt%2?other(prev.host):prev.host,why:'ב־'+yr(prev.date)+' הייתם אצל '+fam(prev.host).n};
+}
+function status(o){const a=actual(o.k,o.n,o.date);if(a)return{h:a.host,e:a,done:true};const p=predict(o.k,o.n,o.date);return p?{...p,done:false}:null}
+
+/* ---------- storage (Firestore) ---------- */
+function applyCfg(){document.documentElement.style.setProperty('--A',fam('A').c);document.documentElement.style.setProperty('--B',fam('B').c)}
+function fixCfg(c){const d=structuredClone(DEF);c=c||{};return{...d,...c,fam:{A:{...d.fam.A,...(c.fam?.A||{})},B:{...d.fam.B,...(c.fam?.B||{})}},rules:{...(c.rules||{})}}}
+function failWrite(err){console.error(err);toast(err?.code==='permission-denied'?'אין לך הרשאה לבצע את השינוי':'השמירה נכשלה, נסו שוב')}
+async function putEv(e){EV[e.id]=e;render();try{await saveEvent(hid,e)}catch(err){failWrite(err)}}
+async function delEv(id){delete EV[id];render();try{await deleteEvent(hid,id)}catch(err){failWrite(err)}}
+function putCfg(part){cfg={...cfg,...part};applyCfg();render();saveConfig(hid,part).catch(failWrite)}
+function setMode(){$('#mode').textContent=phase==='ready'&&ro()?'צפייה בלבד':stale?'לא מחובר':'';document.body.classList.toggle('ro',ro());document.body.classList.toggle('gate',phase!=='ready')}
+
+function stop(){unsub?.();unsub=null;EV={};MEM={};cfg=structuredClone(DEF);hid=null;ready=false;stale=false;applyCfg()}
+function boot(){
+if(!configured)$('#lerr').textContent='האפליקציה עוד לא מחוברת ל־Firebase. ההוראות נמצאות בקובץ README.';
+watchAuth(async u=>{
+authUser=u;me=u?.uid||null;stop();
+if(!u){phase='out';showLand();render();return}
+phase='loading';showLand();render();
+let h=null;try{h=await getHouseholdId(u.uid)}catch(e){console.error(e)}
+if(!h){phase='onboard';render();return}
+openBoard(h);
+});
+}
+function openBoard(h){
+unsub?.();hid=h;phase='loading';render();
+const got={h:false,e:false,m:false};
+const done=()=>{if(got.h&&got.e&&got.m&&phase==='loading'){phase='ready';ready=true;render()}};
+unsub=subscribe(h,{
+onHousehold:(d,cache)=>{if(d)cfg=fixCfg(d);applyCfg();if(!cache)got.h=true;done();if(ready)render()},
+onEvents:(o,cache)=>{EV=o;if(!cache)got.e=true;done();if(ready)render()},
+onMembers:(o,cache)=>{MEM=o;if(!cache){got.m=true;if(!o[me]){removed();return}}done();if(ready)render()},
+onError:err=>{console.error(err);if(err?.code==='permission-denied')removed();else{stale=true;setMode()}}
+});
+}
+async function removed(){if(phase==='onboard')return;stop();phase='onboard';render();try{await clearHousehold(me)}catch(e){}toast('אינך משתתף/ת יותר בלוח הזה')}
+
+/* ---------- views ---------- */
+function upcoming(months){const end=addD(TODAY,months*30);return OCC.filter(o=>o.date>=TODAY&&o.date<=end)}
+const tracked=()=>upcoming(14).filter(o=>rule(o.k)!=='none');
+function heroHTML(){
+if(!ready||needJoin())return'';
+const o=tracked()[0];
+if(!o)return'<div class="hero"><small>אין חגים בסבב בשנה הקרובה</small></div>';
+const h=HM[o.k],st=status(o);
+const past=OCC.filter(x=>x.k===o.k&&x.n===o.n&&x.date<o.date).slice(-4);
+const strip=past.map(x=>{const a=actual(x.k,x.n,x.date);const lab=a?(a.host==='A'||a.host==='B'?short(a.host):hName(a.host,a)):'לא ידוע';return'<span><b style="--c:'+(a?hCol(a.host):'rgba(255,255,255,.15)')+'">'+esc(lab)+'</b>'+yr(x.date)+'</span>'}).join('');
+let btns='';
+const dd='data-k="'+o.k+'" data-n="'+o.n+'" data-d="'+o.date+'"';
+if(st?.done)btns='<span class="saved">נשמר ביומן</span><button class="btn ghost edit-only" data-a="edit" data-id="'+esc(st.e.id)+'">שינוי</button>';
+else if(st?.h)btns='<button class="btn edit-only" data-a="confirm" '+dd+' data-h="'+st.h+'">לאשר: '+esc(atName(st.h))+'</button><button class="btn ghost edit-only" data-a="occ" '+dd+'>בחירה אחרת</button>';
+else btns='<button class="btn edit-only" data-a="occ" '+dd+'>לבחור איפה נהיה</button>';
+return'<div class="hero"><small>החג הבא</small><h2>'+h.n+'</h2><div class="when">'+(hasN(o.k)?nightLab(o.k,o.n)+' · ':h.sub?h.sub+' · ':'')+whenTxt(o.k,o.date)+' · '+until(evening(o.k,o.date))+'</div>'+
+'<div class="hlab">'+(st?.done?'התכנון שנקבע':'לפי הסבב')+'</div>'+
+'<div class="host" style="--c:'+hCol(st?.h)+'"><i></i>'+(st?.h?esc(atName(st.h,st.e)):'עוד לא ידוע')+'</div>'+
+(st?.done?'':'<div class="why">'+esc(st?.why||'')+'</div>')+
+(past.some(x=>actual(x.k,x.n,x.date))?'<div class="hlab">בשנים הקודמות</div><div class="strip">'+strip+'</div>':'')+'<div class="hbtns">'+btns+'</div></div>';
+}
+function friday(){const w=new Date(dayN(TODAY)*864e5).getUTCDay();return w===5?TODAY:w===6?addD(TODAY,-1):addD(TODAY,5-w)}
+function occRow(o){const s=status(o);
+return'<button class="row" data-a="occ" data-k="'+o.k+'" data-n="'+o.n+'" data-d="'+o.date+'" style="--c:'+hCol(s.h)+'"'+(ro()?' disabled':'')+'><i class="dot'+(s.done?'':' p')+'"></i><span class="t"><b>'+holName(o.k,o.n)+'</b><span>'+whenTxt(o.k,o.date)+' · <em>'+(s.h?esc(atName(s.h,s.e)):'עוד לא ידוע')+'</em></span></span>'+(s.done?'<span class="pill yes">נקבע</span>':'<span class="pill">צפוי</span>')+'</button>'}
+function homeHTML(){
+const fr=friday(),cur=evs().find(e=>e.cat==='shab'&&e.date===fr);
+const Y=yr(TODAY),sh=evs().filter(e=>e.cat==='shab'&&yr(e.date)===Y&&e.date<=TODAY);
+const cnt={A:0,B:0,home:0,oth:0};sh.forEach(e=>cnt[e.host]=(cnt[e.host]||0)+1);
+const tot=sh.length||1;
+const fc=tracked().slice(1,6).filter(o=>status(o));
+const weds=evs().filter(e=>e.cat==='wed'&&e.date>=TODAY).sort(byDate).slice(0,3);
+return(cfg.demo?'<p class="demo">מוצגים נתוני דוגמה. אפשר למחוק אותם במסך ההגדרות.</p>':'')+
+'<section><div class="sh"><h3>השבת הקרובה</h3><small>'+fmt(fr)+'</small></div><div class="card pad"><div class="quick">'+
+['A','B','home'].map(h=>'<button '+(ro()?'disabled ':'')+'style="--c:'+hCol(h)+'" aria-pressed="'+(cur?.host===h)+'" data-a="shab" data-h="'+h+'" data-d="'+fr+'" title="'+esc(hName(h))+'"><i></i>'+esc(h==='home'?'בבית':short(h))+'</button>').join('')+'</div>'+
+(sh.length?'<div class="bal">'+['A','B','home','oth'].filter(h=>cnt[h]).map(h=>'<div style="--c:'+hCol(h)+';width:'+(cnt[h]/tot*100)+'%"></div>').join('')+'</div><div class="legend"><span>שבתות ב־'+Y+':</span>'+['A','B','home'].map(h=>'<span><b style="--c:'+hCol(h)+'">'+esc(h==='home'?'בבית':short(h))+'</b> '+(cnt[h]||0)+'</span>').join('')+'</div>':'')+'</div></section>'+
+'<section><div class="sh"><h3>החגים הבאים</h3><button class="link" data-a="table">טבלת כל השנים</button></div><div class="card">'+(fc.length?fc.map(occRow).join(''):'<p class="note">אין עוד חגים בסבב בשנה הקרובה</p>')+'</div></section>'+
+'<section><div class="sh"><h3>חתונות קרובות</h3><button class="link" data-a="weds">כל החתונות</button></div><div class="card">'+(weds.length?weds.map(rowHTML).join(''):'<p class="note" style="margin:12px 0">אין חתונות קרובות</p>')+'</div></section>';
+}
+function rowHTML(e){
+const st=e.cat==='wed'&&e.date>=TODAY?STAT.find(s=>s[0]===(e.status||'invited')):null;
+const when=e.cat==='hol'?whenTxt(e.hol,e.date):fmt(e.date);
+const ex=[when];if(e.cat==='wed'&&e.gift)ex.push('מתנה ₪'+Number(e.gift).toLocaleString('he'));if(e.note)ex.push(e.note);
+const who=e.cat==='hol'||e.cat==='shab'?atName(e.host,e):(e.host==='oth'?hName('oth',e):'צד '+hName(e.host,e));
+return'<button class="row" data-a="edit" data-id="'+esc(e.id)+'" style="--c:'+hCol(e.host)+'"><i class="dot'+(e.date>TODAY?' p':'')+'"></i><span class="t"><b>'+esc(title(e))+'</b><span><em>'+esc(who)+'</em> · '+esc(ex.join(' · '))+'</span></span>'+
+(st?'<span class="pill '+st[0]+'">'+st[1]+'</span>':e.date>TODAY?'<span class="pill plan">מתוכנן</span>':'')+'</button>';
+}
+function chip(a,v,cur,label,c){return'<button type="button" class="chip'+(c?' fam':'')+'" '+(c?'style="--c:'+c+'" ':'')+'data-a="'+a+'" data-v="'+v+'" aria-pressed="'+(String(cur)===String(v))+'">'+(c?'<i></i>':'')+label+'</button>'}
+function logHTML(){
+let h='<div class="seg">'+[['list','כל האירועים'],['table','טבלת חגים']].map(([v,n])=>'<button data-a="lview" data-v="'+v+'" aria-pressed="'+(LF.view===v)+'">'+n+'</button>').join('')+'</div>';
+if(LF.view==='table')return h+tableHTML();
+h+='<div class="filters"><div class="chips">'+chip('fcat','all',LF.cat,'הכל')+CATS.map(c=>chip('fcat',c.k,LF.cat,c.n)).join('')+'</div>';
+if(LF.cat==='hol')h+='<div class="chips">'+chip('fhol','all',LF.hol,'כל החגים')+HOL.map(x=>chip('fhol',x.k,LF.hol,x.n)).join('')+'</div>';
+if(LF.cat==='wed')h+='<div class="chips">'+chip('fwed','up',LF.wed,'עתידיות')+chip('fwed','arc',LF.wed,'ארכיון')+'</div>';
+h+='</div>';
+let L=evs().filter(e=>(LF.cat==='all'||e.cat===LF.cat)&&(LF.cat!=='hol'||LF.hol==='all'||e.hol===LF.hol));
+if(LF.cat==='wed')L=L.filter(e=>LF.wed==='up'?e.date>=TODAY:e.date<TODAY);
+L.sort(byDate);if(!(LF.cat==='wed'&&LF.wed==='up'))L.reverse();
+if(!L.length)return h+'<div class="empty">אין רישומים שמתאימים לסינון</div>';
+if(LF.cat==='wed'&&LF.wed==='arc'){const g=L.reduce((s,e)=>s+(+e.gift||0),0);if(g)h+='<p class="note">סה״כ מתנות בארכיון: ₪'+g.toLocaleString('he')+'</p>'}
+let out='',y=null;
+for(const e of L){if(yr(e.date)!==y){if(y!==null)out+='</div>';y=yr(e.date);out+='<div class="ylab">'+y+'</div><div class="card">'}out+=rowHTML(e)}
+return h+out+'</div>';
+}
+function tableHTML(){
+const Y=yr(TODAY),ys=[Y-3,Y-2,Y-1,Y,Y+1];
+const lab=(h,e)=>esc(h==='A'||h==='B'?short(h):hName(h,e));
+const rows=HOL.flatMap(h=>Array.from({length:h.k==='rh'?2:1},(_,i)=>({h,n:i+1})));
+return'<section><div class="card scroll"><table><thead><tr><th>חג</th>'+ys.map(y=>'<th>'+y+'</th>').join('')+'</tr></thead><tbody>'+
+rows.map(({h,n})=>'<tr><td>'+(h.k==='rh'?'ראש השנה, ערב '+ORD[n-1]:h.n)+'</td>'+ys.map(y=>{const o=OCC.find(o=>o.k===h.k&&o.n===n&&yr(o.date)===y);if(!o)return'<td>–</td>';const a=actual(h.k,n,o.date);
+if(a)return'<td><span class="tag'+(a.date>TODAY?' p':'')+'" style="--c:'+hCol(a.host)+'">'+lab(a.host,a)+'</span></td>';
+if(o.date>=TODAY){const p=predict(h.k,n,o.date);if(p?.h)return'<td><span class="tag p" style="--c:'+hCol(p.h)+'">'+lab(p.h)+'</span></td>'}
+return'<td style="color:var(--mut)">–</td>'}).join('')+'</tr>').join('')+'</tbody></table></div><p class="note">מלא: היינו שם · מקווקו: צפוי לפי הסבב</p></section>';
+}
+function shareText(kind){const c=kind==='edit'?cfg.codeEdit:cfg.codeView;return(kind==='edit'?'הצטרפות ל־FairShare של המשפחה שלנו, עם הרשאת עריכה.':'הצטרפות ל־FairShare של המשפחה שלנו, כדי לראות איפה אנחנו בכל חג ואירוע.')+'\nקוד הצטרפות: '+c+'\n'+APP_URL}
+function invHTML(kind){const c=kind==='edit'?cfg.codeEdit:cfg.codeView;
+return'<div class="inv"><h4>'+(kind==='edit'?'בן או בת זוג: עריכה':'המשפחה המורחבת: צפייה בלבד')+'</h4>'+
+(c?'<div class="code">'+esc(c)+'</div><div class="btns"><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(shareText(kind))+'">שליחה בוואטסאפ</a><button class="btn ghost" data-a="copycode" data-v="'+kind+'">העתקה</button>'+(isAdmin()?'<button class="link" data-a="mkcode" data-v="'+kind+'">קוד חדש</button>':'')+'</div>':'<div class="btns" style="margin-top:10px"><button class="btn" data-a="mkcode" data-v="'+kind+'">יצירת קוד</button></div>')+'</div>';
+}
+function memHTML(){
+const ids=Object.keys(MEM).sort((a,b)=>(MEM[b].role==='admin')-(MEM[a].role==='admin'));
+const adm=isAdmin();
+return ids.map(id=>{const m=MEM[id];const nm=(m.name||m.email||'משתתף/ת')+(id===me?' (את/ה)':'');
+const sub=[m.name&&m.email?m.email:'',m.at?'הצטרף/ה ב־'+fmt(m.at):''].filter(Boolean).join(' · ');
+const ctl=m.role==='admin'?'<span class="pill">מנהל</span>':adm?'<select class="in" data-role="'+esc(id)+'" aria-label="הרשאה"><option value="edit"'+(m.role==='edit'?' selected':'')+'>עריכה</option><option value="view"'+(m.role==='view'?' selected':'')+'>צפייה בלבד</option></select><button class="x" data-a="rmmem" data-id="'+esc(id)+'">הסרה</button>':'<span class="pill">'+esc(ROLES[m.role]||'')+'</span>';
+return'<div class="mem"><span class="nm">'+esc(nm)+'<span>'+esc(sub)+'</span></span>'+ctl+'</div>'}).join('');
+}
+function setHTML(){
+const r=role(),isAdmin=r==='admin';
+return'<section><div class="sh"><h3>שתי המשפחות</h3></div><div class="card">'+['A','B'].map(h=>'<div class="famrow"><input class="in" id="fn-'+h+'" value="'+esc(fam(h).n)+'" aria-label="שם המשפחה" '+(ro()?'disabled':'')+'><div class="sw edit-only">'+COLORS.map(c=>'<button style="--c:'+c+'" aria-label="צבע" aria-pressed="'+(fam(h).c===c)+'" data-a="col" data-h="'+h+'" data-v="'+c+'"></button>').join('')+'</div></div>').join('')+'</div></section>'+
+'<section><div class="sh"><h3>איך מתחלקים החגים</h3></div><div class="card">'+HOL.map(h=>'<div class="rule"><span>'+h.n+'</span><select class="in" data-rule="'+h.k+'" '+(ro()?'disabled':'')+'>'+RULES.map(([v,n])=>'<option value="'+v+'"'+(rule(h.k)===v?' selected':'')+'>'+n.replace('א׳',esc(short('A'))).replace('ב׳',esc(short('B')))+'</option>').join('')+'</select></div>').join('')+'</div><p class="note">״מתחלף כל שנה״: השנה אצל משפחה אחת, ובשנה הבאה אצל השנייה. בראש השנה כל ערב מתחלף בנפרד.</p></section>'+
+'<section><div class="sh"><h3>הרשאות</h3></div><div class="card pad">'+
+'<div style="font-weight:500">מי משתתף בלוח</div>'+memHTML()+'</div>'+
+(isAdmin||r==='edit'?'<div class="sh" style="margin-top:18px"><h3>הזמנת בני משפחה</h3></div><div class="card pad" style="padding-block:4px">'+(isAdmin?invHTML('edit'):'')+invHTML('view')+'</div>':'')+
+'<p class="note">מי שמקבל קוד עריכה יכול להוסיף ולשנות אירועים. מי שמקבל קוד צפייה רואה הכל, אבל לא יכול לשנות. רק המנהל יכול לשנות הרשאות או להסיר משתתפים.</p>'+
+'</section>'+
+'<section class="edit-only"><div class="sh"><h3>נתונים</h3></div><div class="card pad"><div class="btns">'+(evs().length?'':'<button class="btn" data-a="demo">טעינת נתוני דוגמה</button>')+(isAdmin?'<label class="btn ghost" tabindex="0">ייבוא מהגרסה הקודמת<input type="file" id="imp" accept=".json,application/json" hidden></label><button class="btn danger" data-a="wipe">מחיקת כל הנתונים</button>':'')+'</div>'+
+'<p class="note">הנתונים נשמרים בענן ומשותפים לכל המשתתפים.</p></div></section>'+
+'<section><div class="btns"><button class="btn ghost" data-a="logout">התנתקות</button></div></section>';
+}
+function onboardHTML(){const n=(authUser?.displayName||'').split(' ')[0];
+return'<div class="card pad" style="margin-top:30px"><h3 style="font-size:26px">'+(n?'שלום '+esc(n)+'!':'ברוכים הבאים!')+'</h3><p>כדי להתחיל, פותחים לוח משפחתי חדש, או מצטרפים ללוח קיים עם קוד שקיבלתם.</p>'+
+'<button class="btn" data-a="create" style="width:100%">פתיחת לוח חדש למשפחה שלנו</button>'+
+'<form id="joinf" style="margin-top:22px;border-top:1px solid var(--line);padding-top:4px"><label class="f" for="j-code">יש לי קוד הצטרפות</label><input class="in" id="j-code" autocomplete="off" autocapitalize="characters" style="letter-spacing:4px;direction:ltr;text-align:right" maxlength="6"><p class="err" id="j-err" hidden></p><div class="acts"><button class="btn ghost" type="submit">הצטרפות</button></div></form>'+
+'<div class="btns" style="margin-top:8px"><button class="link" data-a="logout">התנתקות</button></div></div>'}
+function emptyHTML(){return'<div class="empty" style="padding-top:40px"><h3>עוד אין רישומים</h3><p>מתחילים מהגדרת שמות שתי המשפחות, או טוענים נתוני דוגמה כדי לראות איך זה נראה.</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap" class="edit-only"><button class="btn" data-a="demo">טעינת נתוני דוגמה</button><button class="btn ghost" data-a="tab" data-v="set">הגדרת משפחות</button></div></div>'}
+function render(){
+setMode();
+$('#hero').innerHTML=tab==='home'&&phase==='ready'?heroHTML():'';
+document.querySelectorAll('nav button[data-v]').forEach(b=>b.setAttribute('aria-current',b.dataset.v===tab?'page':'false'));
+if(phase==='out'||phase==='boot')return;
+if(phase==='loading'){$('#view').innerHTML='<p class="empty">טוען נתונים…</p>';return}
+if(document.activeElement?.closest?.('#view input'))return;
+if(phase==='onboard'){$('#view').innerHTML=onboardHTML();return}
+$('#view').innerHTML=tab==='home'?(evs().length?homeHTML():emptyHTML()):tab==='log'?logHTML():setHTML();
+}
+const top0=()=>{$('#scr').scrollTop=0};
+
+/* ---------- add / edit sheet ---------- */
+let F=null;
+function nearestOcc(k){return OCC.find(x=>x.k===k&&x.n===1&&dayN(x.date)>=dayN(TODAY)-10)?.date||TODAY}
+function holDate(){F.date=addD(nearestOcc(F.hol),(F.n||1)-1)}
+function openForm(e){F=e?{...e,err:''}:{id:null,cat:'hol',hol:(tracked()[0]||{}).k||'rh',n:1,date:'',host:'',place:'',title:'',gift:'',status:'invited',note:'',err:''};if(!F.date){if(F.cat==='hol')holDate();else F.date=TODAY}drawForm()}
+function drawForm(){
+if(!F){$('#ovl').innerHTML='';return}
+const fut=F.date>TODAY,isHol=F.cat==='hol',isShab=F.cat==='shab',named=!isHol&&!isShab;
+const err=f=>F.err===f?'<p class="err">'+({host:named?'בחרו מאיזה צד':'בחרו איפה הייתם',title:'כתבו שם לאירוע',date:'בחרו תאריך'}[f])+'</p>':'';
+let h='<div class="ov" data-a="close"><form class="sheet" id="frm" role="dialog" aria-label="אירוע"><div style="display:flex;justify-content:space-between;align-items:center"><h2>'+(F.id?'עריכה':'אירוע חדש')+'</h2><button type="button" class="btn ghost" data-a="close" aria-label="סגירה">✕</button></div>';
+h+='<label class="f">מה?</label><div class="chips">'+CATS.map(c=>chip('fc',c.k,F.cat,c.n)).join('')+'</div>';
+if(isHol){h+='<label class="f">איזה חג?</label><div class="chips">'+HOL.map(x=>chip('fh',x.k,F.hol,x.n)).join('')+'</div>';
+if(hasN(F.hol))h+='<label class="f">'+(F.hol==='han'?'איזה נר?':'איזה ערב?')+'</label><div class="chips">'+Array.from({length:HM[F.hol].nights},(_,i)=>chip('fn',i+1,F.n||1,F.hol==='han'?'נר '+(i+1):'ערב '+ORD[i])).join('')+'</div>';
+h+='<p class="note">'+whenTxt(F.hol,F.date)+'</p>';
+if(!F.id&&!F.host){const p=predict(F.hol,F.hol==='han'?1:(F.n||1),F.date);if(p?.h)h+='<p class="note">לפי הסבב: '+esc(atName(p.h))+'</p>'}}
+if(named)h+='<label class="f" for="f-title">'+(F.cat==='wed'?'של מי החתונה?':'מה האירוע?')+'</label><input class="in" id="f-title" value="'+esc(F.title)+'" placeholder="'+(F.cat==='wed'?'למשל: נועה ואיתי':'למשל: ברית לאחיין')+'">'+err('title');
+if(!isHol)h+='<label class="f" for="f-date">תאריך'+(isShab?' (יום שישי)':'')+'</label><input class="in" type="date" id="f-date" value="'+esc(F.date)+'">'+err('date');
+h+='<label class="f">'+(named?'מאיזה צד?':'איפה?')+'</label><div class="chips">'+['A','B','home','oth'].filter(x=>!(named&&x==='home')).map(x=>chip('fho',x,F.host,esc(x==='oth'&&named?'חברים / אחר':hName(x)),hCol(x))).join('')+'</div>'+err('host');
+if(F.host==='oth')h+='<input class="in" id="f-place" style="margin-top:10px" value="'+esc(F.place)+'" placeholder="'+(named?'למשל: חברים מהעבודה':'אצל מי / איפה?')+'">';
+if(F.cat==='wed'){if(fut)h+='<label class="f">סטטוס</label><div class="chips">'+STAT.map(([v,n])=>chip('fst',v,F.status||'invited',n)).join('')+'</div>';
+h+='<label class="f" for="f-gift">מתנה (₪, לא חובה)</label><input class="in" id="f-gift" inputmode="numeric" value="'+esc(F.gift)+'">'}
+h+='<div class="acts">'+(F.id?'<button type="button" class="btn danger" data-a="del">מחיקה</button>':'')+'<button class="btn" type="submit">שמירה</button></div></form></div>';
+const y=$('.sheet')?.scrollTop||0;$('#ovl').innerHTML=h;$('.sheet').scrollTop=y;
+}
+function readForm(){for(const k of ['title','date','place','gift']){const el=$('#f-'+k);if(el)F[k]=el.value.trim()}}
+
+/* ---------- toast ---------- */
+let tt;function toast(m,act){$('#tmsg').textContent=m;const b=$('#tact');b.hidden=!act;b.onclick=()=>{act();$('#toast').style.display='none'};$('#toast').style.display='flex';clearTimeout(tt);tt=setTimeout(()=>$('#toast').style.display='none',4000)}
+
+/* ---------- demo data ---------- */
+async function loadDemo(){
+const out=[];let i=0;const add=e=>out.push({id:'demo'+(i++),ts:Date.now(),n:1,place:'',title:'',gift:'',note:'',status:'',...e});
+const start={rh:'A',yk:'B',suk:'B',pes:'B',pes7:'A',shav:'A'};
+for(const k in start){let h=start[k];for(const o of OCC.filter(o=>o.k===k&&o.n===1&&o.date>='2022-09-01'&&o.date<=TODAY)){add({cat:'hol',hol:k,date:o.date,host:h});if(k==='rh')add({cat:'hol',hol:k,n:2,date:addD(o.date,1),host:other(h)});h=other(h)}}
+for(const o of OCC.filter(o=>o.k==='han'&&o.date>='2024-01-01'&&o.date<=TODAY)){add({cat:'hol',hol:'han',n:1,date:o.date,host:'home'});add({cat:'hol',hol:'han',n:5,date:addD(o.date,4),host:'B'})}
+const pat=['A','B','home','A','B','A','home','B','A','B','home','A','B','A','home','B'];
+let f=friday();if(f>TODAY)f=addD(f,-7);pat.forEach((h,j)=>add({cat:'shab',date:addD(f,-7*j),host:h}));
+[['נועה ואיתי','2025-06-12','A','',600],['שירה ודניאל','2025-10-23','oth','חברים מהעבודה',500],['מאיה ועומר','2026-08-27','B','',800]].forEach(([t,d,h,p,g])=>add({cat:'wed',title:t,date:d,host:h,place:p,gift:g}));
+[['יעל ורועי','2027-01-14','A','','yes'],['תמר ואלון','2027-03-04','oth','חברים מהצבא','invited'],['הדס ויונתן','2027-05-20','B','','invited']].forEach(([t,d,h,p,s])=>add({cat:'wed',title:t,date:d,host:h,place:p,status:s}));
+add({cat:'fam',title:'ברית לאחיין',date:'2026-02-18',host:'A'});
+add({cat:'fam',title:'בר מצווה לבן הדוד',date:'2026-11-05',host:'B'});
+add({cat:'bday',title:'יום הולדת 60 לאבא',date:'2026-07-09',host:'A'});
+putCfg({fam:{A:{n:'משפחת כהן',c:COLORS[0]},B:{n:'משפחת לוי',c:COLORS[1]}},demo:true});
+out.forEach(e=>EV[e.id]=e);render();
+try{await saveEvents(hid,out);toast('נטענו '+out.length+' רישומים לדוגמה')}catch(err){failWrite(err)}
+}
+async function wipe(){const ids=Object.keys(EV);EV={};putCfg({fam:structuredClone(DEF.fam),rules:{},demo:false});
+try{await deleteEvents(hid,ids);toast('כל הנתונים נמחקו')}catch(err){failWrite(err)}}
+async function join(code){const er=$('#j-err');er.hidden=true;
+try{const r=await joinWithCode(authUser,code);openBoard(r.hid);toast(r.role==='edit'?'הצטרפת עם הרשאת עריכה':'הצטרפת עם הרשאת צפייה')}
+catch(e){console.error(e);er.hidden=false;er.textContent=e.message==='bad-code'?'הקוד לא נכון. בדקו אותו ונסו שוב.':'ההצטרפות נכשלה. אם כבר הצטרפת ללוח הזה בעבר, בקשו מהמנהל להסיר אותך ולהצטרף מחדש.'}}
+const KEYS=['cat','hol','n','date','host','place','title','gift','status','note','ts'];
+async function importFile(f){
+try{const d=JSON.parse(await f.text());
+const list=(Array.isArray(d.events)?d.events:[]).filter(e=>e&&typeof e.id==='string'&&/^\d{4}-\d\d-\d\d$/.test(e.date||'')&&CM[e.cat]).map(e=>{const o={id:e.id.replace(/[^\w-]/g,'_')};for(const k of KEYS)if(e[k]!==undefined)o[k]=e[k];return o});
+if(d.cfg){const c=fixCfg(d.cfg);putCfg({fam:c.fam,rules:c.rules})}
+list.forEach(e=>EV[e.id]=e);render();await saveEvents(hid,list);toast('יובאו '+list.length+' רישומים')}
+catch(e){console.error(e);toast('הקובץ לא תקין')}}
+
+/* ---------- landing animation ---------- */
+const SV='http://www.w3.org/2000/svg';
+{
+const hs=(x,id,col)=>'<g id="'+id+'" class="hs" transform="translate('+x+' 0)"><circle class="halo" cx="60" cy="180" r="74" fill="url(#halo)"/>'+
+'<rect x="76" y="112" width="13" height="30" rx="2" fill="#c98f7d"/>'+
+'<rect x="12" y="148" width="96" height="80" rx="6" fill="#fff4ea"/><rect x="72" y="148" width="36" height="80" fill="#f4dcc8"/>'+
+'<path d="M2 156 Q0 150 6 146 L55 108 Q60 104 65 108 L114 146 Q120 150 118 156 Z" fill="'+col+'"/><path d="M60 105 L114 146 Q120 150 118 156 L60 156Z" fill="#000" opacity=".07"/>'+
+'<path class="w" d="M60 140 c-6 -5 -11 -9 -7 -13 c3 -3 6 -1 7 1 c1 -2 4 -4 7 -1 c4 4 -1 8 -7 13z"/>'+
+'<rect class="w" x="22" y="166" width="24" height="22" rx="6"/><rect class="w" x="76" y="166" width="24" height="22" rx="6"/>'+
+'<path d="M48 228 V206 a12 12 0 0 1 24 0 V228Z" fill="#8a3a22"/><circle cx="67" cy="217" r="1.6" fill="#ffcf66"/>'+
+'<circle cx="14" cy="224" r="9" fill="#3f7a5e"/><circle cx="24" cy="226" r="7" fill="#2f5d48"/><circle cx="16" cy="219" r="2" fill="#ffb3c4"/><circle cx="106" cy="224" r="8" fill="#3f7a5e"/><circle cx="104" cy="219" r="2" fill="#ffd36b"/></g>';
+$('#houses').innerHTML=hs(20,'hA','#8eaae0')+hs(260,'hB','#f2a67e');
+const vh=(x,y,s,t,w)=>'<g transform="translate('+x+' '+y+') scale('+s+')">'+(t==='t'
+?'<rect x="-10" y="-14" width="20" height="28" fill="'+w+'"/><rect x="4" y="-14" width="6" height="28" fill="#000" opacity=".06"/><path d="M-12.5 -13 L0 -23.5 L12.5 -13Z" fill="#e07a5a"/><path d="M0 -23.5 L12.5 -13 L0 -13Z" fill="#a9503a" opacity=".45"/><path d="M-12.5 -13 H12.5" stroke="#c4654a" stroke-width="1"/><rect x="-7" y="-9" width="4" height="4.5" rx=".6" fill="#8fb6d1"/><rect x="2.5" y="-9" width="4" height="4.5" rx=".6" fill="#8fb6d1"/><rect x="-1.5" y="-4" width="3.4" height="6" fill="#b77a55"/>'
+:'<rect x="-11" y="-16" width="22" height="30" fill="'+w+'"/><rect x="4" y="-16" width="7" height="30" fill="#000" opacity=".06"/><rect x="-12" y="-17.6" width="24" height="2.2" rx=".6" fill="#e6dccf"/><path d="M-9 -17.6 L-5 -23 L1 -23 L-3 -17.6Z" fill="#35577d"/><path d="M-8.4 -18.4 L-4.6 -22.2" stroke="#7fa6cf" stroke-width=".6"/><rect x="2" y="-24.5" width="8" height="4" rx="2" fill="#f4f4f4" stroke="#bdbdbd" stroke-width=".5"/><path d="M4 -20.5 V-17.6 M8 -20.5 V-17.6" stroke="#9a9a9a" stroke-width=".6"/><rect x="-8" y="-12" width="5" height="4.5" rx=".6" fill="#8fb6d1"/><rect x="2.5" y="-12" width="5" height="4.5" rx=".6" fill="#8fb6d1"/><rect x="-8" y="-5" width="5" height="4" rx=".6" fill="#8fb6d1"/><path d="M-9 -7.4 h7" stroke="#e6dccf" stroke-width=".8"/>')+'</g>';
+const olive=(x,y,s)=>'<g transform="translate('+x+' '+y+') scale('+s+')"><path d="M-1 0 q-1 -6 1 -9 q2 3 1 9z" fill="#8a6a4a"/><circle cx="-5" cy="-11" r="5.5" fill="#8fae78"/><circle cx="4" cy="-12" r="6" fill="#86a86f"/><circle cx="0" cy="-16" r="5.5" fill="#9dbc86"/><circle cx="-2" cy="-17" r="2.4" fill="#b3cf9c"/></g>';
+const cyp=(x,y,s)=>'<g transform="translate('+x+' '+y+') scale('+s+')"><rect x="-1.2" y="-3" width="2.4" height="6" fill="#7a5a3e"/><path d="M0 -30 C5 -20 6 -8 0 -2 C-6 -8 -5 -20 0 -30Z" fill="#4f8f5a"/><path d="M-1 -27 C-3 -18 -3 -10 -1 -5" stroke="#6fb07a" stroke-width="1.6" fill="none" stroke-linecap="round"/></g>';
+const tower=(x,y,s)=>'<g transform="translate('+x+' '+y+') scale('+s+')"><path d="M-5 0 L-3 -16 M5 0 L3 -16 M-4.4 -5 L4.4 -10 M4.4 -5 L-4.4 -10" stroke="#a89f8f" stroke-width="1.1"/><rect x="-7" y="-26" width="14" height="10" rx="2" fill="#e8e1d3"/><rect x="2" y="-26" width="5" height="10" rx="1" fill="#000" opacity=".07"/><path d="M-7.5 -26 L0 -30.5 L7.5 -26Z" fill="#cfc6b5"/><path d="M-7 -21 h14" stroke="#d3cbbb" stroke-width=".7"/></g>';
+$('#vBack').innerHTML=tower(146,163,.95)+vh(159,168,.78,'t','#fffaf2')+olive(171,165,.55)+vh(184,167,.75,'f','#f8f0e4')+cyp(196,164,.45)+vh(207,166,.8,'t','#fdf4e8')+olive(220,164,.5)+vh(233,166,.75,'f','#fffaf2')+vh(252,168,.78,'t','#f8efe2');
+$('#vFront').innerHTML=vh(151,190,1,'f','#fdf6ec')+olive(165,186,.75)+vh(179,189,1,'t','#fffaf2')+cyp(192,184,.6)+vh(205,188,1.05,'t','#f9efe2')+vh(230,189,1,'f','#fffaf2')+olive(246,186,.8)+cyp(256,186,.55);
+$('#trees').innerHTML=cyp(148,200,.8)+cyp(178,199,.7)+olive(214,214,.9)+cyp(250,216,1.05);
+}
+const SEQ=['ראש השנה','סוכות','חנוכה','שבת','פורים','פסח','שבועות','שבת'];
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const X={A:80,B:320},sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let lRun=false,lSide='A',lPos=X.B,lI=0,lYear=yr(TODAY);const lCnt={A:0,B:0};
+function landNames(){$('#nmA').textContent=short('A');$('#nmB').textContent=short('B')}
+function hearts(side){const fx=$('#fx');for(let i=0;i<3;i++){const p=document.createElementNS(SV,'path');p.setAttribute('d','M0 0 c-5 -4 -9 -7 -6 -11 c2.5 -2.5 5 -1 6 1 c1 -2 3.5 -3.5 6 -1 c3 4 -1 7 -6 11z');p.setAttribute('fill',['#ff6f8e','#ffd36b','#fff'][i]);fx.appendChild(p);const x=X[side]-20+i*20;
+p.animate([{transform:'translate('+x+'px,150px) scale(.4)',opacity:0},{transform:'translate('+(x+(i-1)*6)+'px,120px) scale(1)',opacity:1,offset:.3},{transform:'translate('+(x+(i-1)*12)+'px,80px) scale(1.1)',opacity:0}],{duration:1500,delay:i*180,easing:'ease-out'}).finished.then(()=>p.remove())}}
+async function landLoop(){
+if(lRun)return;lRun=true;
+while(document.body.classList.contains('out')){
+const cpl=$('#cpl'),to=X[lSide],h=SEQ[lI%SEQ.length];
+if(lI&&lI%SEQ.length===0)lYear++;
+$('#hA').classList.remove('on');$('#hB').classList.remove('on');
+$('#capH').textContent='';
+const face=x=>{$('#dogf').style.transform=x<163?'scaleX(-1)':'scaleX(1)'};face(lPos);const iv=setInterval(()=>face(new DOMMatrix(getComputedStyle(cpl).transform).e),150);setTimeout(()=>{clearInterval(iv);face(to)},RM?0:2650);
+if(!RM){cpl.classList.remove('idle');await cpl.animate([{transform:'translate('+lPos+'px,236px)'},{transform:'translate('+to+'px,236px)'}],{duration:2600,easing:'ease-in-out',fill:'forwards'}).finished;cpl.classList.add('idle')}
+else{cpl.setAttribute('transform','translate('+to+' 236)');await sleep(600)}
+lPos=to;
+$('#h'+lSide).classList.add('on');if(!RM)hearts(lSide);
+$('#capH').textContent=h;
+await sleep(2200);
+lSide=other(lSide);lI++;
+}
+lRun=false;
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',ev=>{
+const t=ev.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,v=t.dataset.v;
+if(a==='close'){if(t.classList.contains('ov')&&ev.target!==t)return;F=null;drawForm();return}
+if(a==='login'){if(!configured){toast('האפליקציה עוד לא מחוברת ל־Firebase');return}t.disabled=true;login().catch(e=>{console.error(e);if(e?.code!=='auth/popup-closed-by-user'&&e?.code!=='auth/cancelled-popup-request')toast('ההתחברות לא הצליחה, נסו שוב')}).finally(()=>{t.disabled=false});return}
+if(a==='logout'){logout();return}
+if(a==='create'){t.disabled=true;createHousehold(authUser,{fam:structuredClone(DEF.fam),rules:{},demo:false}).then(h=>{tab='set';saveUI();openBoard(h);toast('הלוח נפתח! מתחילים מהשמות של שתי המשפחות')}).catch(err=>{t.disabled=false;failWrite(err)});return}
+if(needJoin())return;
+if(a==='tab'){tab=v;saveUI();render();top0();return}
+if(a==='lview'){LF.view=v;saveUI();render();return}
+if(a==='fcat'){LF.cat=v;LF.hol='all';saveUI();render();return}
+if(a==='fhol'){LF.hol=v;saveUI();render();return}
+if(a==='fwed'){LF.wed=v;saveUI();render();return}
+if(a==='weds'){tab='log';LF={...LF,view:'list',cat:'wed',wed:'up'};saveUI();render();top0();return}
+if(a==='table'){tab='log';LF.view='table';saveUI();render();top0();return}
+if(a==='copycode'){navigator.clipboard?.writeText(shareText(v)).then(()=>toast('ההזמנה הועתקה'),()=>toast('ההעתקה נחסמה בדפדפן'));return}
+if(ro())return;
+if(a==='new'){openForm();return}
+if(a==='edit'){openForm(EV[t.dataset.id]);return}
+if(a==='occ'){const k=t.dataset.k,n=+t.dataset.n||1,d=t.dataset.d,e=actual(k,n,d);if(e)openForm(e);else{const p=predict(k,n,d);openForm({id:null,cat:'hol',hol:k,n,date:d,host:p?.h||'',place:'',title:'',gift:'',status:'',note:''})}return}
+if(a==='confirm'){const e={id:uid(),ts:Date.now(),cat:'hol',hol:t.dataset.k,n:+t.dataset.n||1,date:t.dataset.d,host:t.dataset.h,place:'',title:'',gift:'',note:'',status:''};putEv(e);toast('נשמר ביומן',()=>delEv(e.id));return}
+if(a==='shab'){const d=t.dataset.d,cur=evs().find(e=>e.cat==='shab'&&e.date===d);putEv(cur?{...cur,host:t.dataset.h,place:''}:{id:uid(),ts:Date.now(),cat:'shab',date:d,host:t.dataset.h,place:'',title:'',gift:'',note:'',status:''});toast('נשמר: שבת '+atName(t.dataset.h));return}
+if(a==='col'){putCfg({fam:{...cfg.fam,[t.dataset.h]:{...fam(t.dataset.h),c:v}}});return}
+if(a==='mkcode'){if(!isAdmin()&&(v==='edit'||cfg.codeView))return;rotateCode(hid,v,v==='edit'?cfg.codeEdit:cfg.codeView).then(()=>toast('נוצר קוד חדש. הקוד הקודם כבר לא עובד')).catch(failWrite);return}
+if(a==='rmmem'){removeMember(hid,t.dataset.id).then(()=>toast('המשתתף הוסר')).catch(failWrite);return}
+if(a==='demo'){loadDemo();return}
+if(a==='wipe'){F=null;$('#ovl').innerHTML='<div class="ov" data-a="close"><div class="sheet"><h2>למחוק הכל?</h2><p>כל הרישומים וההגדרות יימחקו לכל המשתתפים. אי אפשר לבטל.</p><div class="acts"><button class="btn ghost" data-a="close">ביטול</button><button class="btn danger" data-a="wipeok">מחיקה</button></div></div></div>';return}
+if(a==='wipeok'){$('#ovl').innerHTML='';wipe();return}
+if(!F)return;
+readForm();F.err='';
+if(a==='fc'){const was=F.cat;F.cat=v;if(v==='hol'){F.n=1;holDate()}else if(v==='shab'){if(new Date(dayN(F.date)*864e5).getUTCDay()!==5)F.date=friday()}else if(was==='hol'&&!F.id){F.date=TODAY}if(v!=='wed')F.gift='';if(v==='hol'||v==='shab')F.title='';if(F.host==='home'&&!['hol','shab'].includes(v))F.host='';drawForm()}
+else if(a==='fh'){F.hol=v;F.n=1;holDate();if(!F.id)F.host='';drawForm()}
+else if(a==='fn'){F.n=+v;holDate();drawForm()}
+else if(a==='fho'){F.host=v;drawForm()}
+else if(a==='fst'){F.status=v;drawForm()}
+else if(a==='del'){const old=EV[F.id];F=null;drawForm();delEv(old.id);toast('נמחק',()=>putEv(old))}
+});
+document.addEventListener('submit',ev=>{ev.preventDefault();
+if(ev.target.id==='joinf'){join($('#j-code').value);return}
+if(!F)return;readForm();
+const named=!['hol','shab'].includes(F.cat);
+F.err=named&&!F.title?'title':!F.date?'date':!F.host?'host':'';
+if(F.err){drawForm();$('.sheet .err')?.scrollIntoView({block:'center'});return}
+const {err,...rest}=F;
+const e={...rest,id:F.id||uid(),ts:F.ts||Date.now(),hol:F.cat==='hol'?F.hol:'',n:F.cat==='hol'?(F.n||1):1,place:F.host==='oth'?F.place:'',gift:F.gift?String(F.gift).replace(/[^\d.]/g,''):'',status:F.cat==='wed'?(F.status||'invited'):''};
+const isNew=!F.id;F=null;drawForm();putEv(e);toast(isNew?'נשמר: '+title(e):'העדכון נשמר')});
+document.addEventListener('change',ev=>{const t=ev.target;
+if(t.id==='imp'&&t.files?.[0]){importFile(t.files[0]);t.value='';return}
+if(t.dataset.rule){putCfg({rules:{...cfg.rules,[t.dataset.rule]:t.value}});return}
+if(t.dataset.role){const id=t.dataset.role;t.blur();setRole(hid,id,t.value).then(()=>toast('ההרשאה עודכנה')).catch(failWrite);return}
+const m=t.id?.match(/^fn-(A|B)$/);if(m&&t.value.trim()&&t.value.trim()!==fam(m[1]).n){const n=t.value.trim();t.blur();putCfg({fam:{...cfg.fam,[m[1]]:{...fam(m[1]),n}}})}});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&$('#ovl').innerHTML){F=null;drawForm()}});
+
+if('serviceWorker' in navigator&&import.meta.env.PROD)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+boot();
+}
