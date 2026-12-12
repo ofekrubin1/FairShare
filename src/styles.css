@@ -236,3 +236,12 @@ section{margin-top:22px}
 .foot{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-top:26px;color:var(--mut);font-size:14px}
 .foot .link{color:var(--mut);font-size:14px;cursor:pointer;display:inline-flex;align-items:center}
 .foot .link.dz{color:#c62828}
+/* history filters: underline tabs with counts */
+.ftabs{display:flex;margin-top:14px;border-bottom:1px solid var(--line)}
+.ftabs button{flex:1 1 auto;border:0;background:none;padding:10px 2px 9px;min-height:44px;font-size:14px;color:var(--mut);border-bottom:2.5px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.ftabs button[aria-selected=true]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
+.fsub{margin-top:10px}.fsub .in{min-height:40px;padding-block:6px}
+.seg.sm{margin-top:0;border-radius:12px}.seg.sm button{min-height:34px;font-size:14px}
+.btn.more{display:block;width:100%;margin-top:12px}
+/* the form's five categories fit one row */
+.chips.row1{flex-wrap:nowrap;gap:5px}.chips.row1 .chip{flex:1 1 auto;min-width:0;padding:8px 4px;font-size:13.5px;text-align:center}

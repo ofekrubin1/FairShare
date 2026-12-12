@@ -68,7 +68,7 @@ OCC.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
 const DEF={fam:{A:{n:'משפחה א׳',c:COLORS[0]},B:{n:'משפחה ב׳',c:COLORS[1]}},rules:{},code:'',demo:false};
 /* phase: boot (auth unknown) · out (landing) · loading · onboard (signed in, no household yet) · ready */
 let cfg=structuredClone(DEF),EV={},MEM={},authUser=null,me=null,hid=null,phase='boot',tab='home',ready=false,unsub=null,stale=false;
-let LF={cat:'all',hol:'all',wed:'up',view:'list'},colOpen=null;
+let LF={cat:'all',hol:'all',wed:'up',view:'list'},colOpen=null,shMore=1;
 try{const s=JSON.parse(localStorage.getItem('sv-ui')||'null');if(s){tab=['home','log','set'].includes(s.tab)?s.tab:tab;Object.assign(LF,s.lf||{})}}catch(e){}
 const saveUI=()=>{try{localStorage.setItem('sv-ui',JSON.stringify({tab,lf:LF}))}catch(e){}};
 const showLand=()=>{const out=phase==='out';document.body.classList.toggle('out',out);if(out)setTimeout(landLoop,300)};
@@ -81,7 +81,7 @@ const needJoin=()=>phase==='onboard';
 
 const evs=()=>Object.values(EV);
 /* Each evening of a multi-evening holiday has its own rule (key k_n); older boards stored one rule per holiday. */
-const rule=(k,n)=>{const p=partOf(k,n);return(p&&cfg.rules?.[k+'_'+(n||1)])||p?.r||cfg.rules?.[k]||HM[k].r};
+const rule=(k,n)=>{if(HM[k]?.nights)return'none';const p=partOf(k,n);return(p&&cfg.rules?.[k+'_'+(n||1)])||p?.r||cfg.rules?.[k]||HM[k].r};
 const fam=h=>cfg.fam?.[h]||DEF.fam[h];
 const short=h=>fam(h).n.replace(/^משפחת\s+/,'');
 const other=h=>h==='A'?'B':'A';
@@ -193,18 +193,19 @@ function chip(a,v,cur,label,c){return'<button type="button" class="chip'+(c?' fa
 function logHTML(){
 let h='<div class="seg">'+[['list','כל האירועים'],['table','טבלת חגים']].map(([v,n])=>'<button data-a="lview" data-v="'+v+'" aria-pressed="'+(LF.view===v)+'">'+n+'</button>').join('')+'</div>';
 if(LF.view==='table')return h+tableHTML();
-h+='<div class="filters"><div class="chips">'+chip('fcat','all',LF.cat,'הכל')+CATS.map(c=>chip('fcat',c.k,LF.cat,c.n)).join('')+'</div>';
-if(LF.cat==='hol')h+='<div class="chips">'+chip('fhol','all',LF.hol,'כל החגים')+HOL.map(x=>chip('fhol',x.k,LF.hol,x.n)).join('')+'</div>';
-if(LF.cat==='wed')h+='<div class="chips">'+chip('fwed','up',LF.wed,'עתידיות')+chip('fwed','arc',LF.wed,'ארכיון')+'</div>';
-h+='</div>';
-let L=evs().filter(e=>(LF.cat==='all'||e.cat===LF.cat)&&(LF.cat!=='hol'||LF.hol==='all'||e.hol===LF.hol));
+h+='<div class="ftabs" role="tablist">'+[['all','הכל'],...CATS.map(c=>[c.k,c.n])].map(([k,n])=>'<button role="tab" data-a="fcat" data-v="'+k+'" aria-selected="'+(LF.cat===k)+'">'+n+'</button>').join('')+'</div>';
+if(LF.cat==='hol')h+='<div class="fsub"><select class="in" id="fhol" aria-label="איזה חג"><option value="all">כל החגים</option>'+HOL.map(x=>'<option value="'+x.k+'"'+(LF.hol===x.k?' selected':'')+'>'+x.n+'</option>').join('')+'</select></div>';
+if(LF.cat==='wed')h+='<div class="fsub"><div class="seg sm">'+[['up','עתידיות'],['arc','ארכיון']].map(([v,n])=>'<button data-a="fwed" data-v="'+v+'" aria-pressed="'+(LF.wed===v)+'">'+n+'</button>').join('')+'</div></div>';
+let L=evs().filter(e=>(LF.cat==='all'||e.cat===LF.cat||(LF.cat==='fam'&&e.cat==='oth'))&&(LF.cat!=='hol'||LF.hol==='all'||e.hol===LF.hol));
 if(LF.cat==='wed')L=L.filter(e=>LF.wed==='up'?e.date>=TODAY:e.date<TODAY);
 L.sort(byDate);if(!(LF.cat==='wed'&&LF.wed==='up'))L.reverse();
-if(!L.length)return h+'<div class="empty">אין רישומים שמתאימים לסינון</div>';
+const shCut=addD(TODAY,-30*shMore),oldSh=L.filter(e=>e.cat==='shab'&&e.date<shCut).length;if(oldSh)L=L.filter(e=>!(e.cat==='shab'&&e.date<shCut));
+const more=oldSh?'<button class="btn ghost more" data-a="shmore">הצגת שבתות ישנות יותר ('+oldSh+')</button>':'';
+if(!L.length)return h+(more?'<div class="empty">אין שבתות בחודש האחרון</div>'+more:'<div class="empty">אין רישומים שמתאימים לסינון</div>');
 if(LF.cat==='wed'&&LF.wed==='arc'){const g=L.reduce((s,e)=>s+(+e.gift||0),0);if(g)h+='<p class="note">סה״כ מתנות בארכיון: ₪'+g.toLocaleString('he')+'</p>'}
 let out='',y=null;
 for(const e of L){if(yr(e.date)!==y){if(y!==null)out+='</div>';y=yr(e.date);out+='<div class="ylab">'+y+'</div><div class="card">'}out+=rowHTML(e)}
-return h+out+'</div>';
+return h+out+'</div>'+more;
 }
 function tableHTML(){
 const Y=yr(TODAY),ys=[Y-3,Y-2,Y-1,Y,Y+1];
@@ -232,7 +233,7 @@ return'<div class="mem"><span class="nm">'+esc(nm)+'<span>'+esc(sub)+'</span></s
 }
 function setHTML(){
 const r=role(),isAdmin=r==='admin',u=authUser||{};
-const ruleRows=HOL.flatMap(h=>Array.from({length:h.parts?.length||1},(_,i)=>({h,n:i+1})));
+const ruleRows=HOL.filter(h=>!h.nights).flatMap(h=>Array.from({length:h.parts?.length||1},(_,i)=>({h,n:i+1})));
 const ruleSel=(h,n)=>{const key=h.parts?h.k+'_'+n:h.k;return'<select class="in" data-rule="'+key+'" aria-label="'+esc(holName(h.k,n))+'" '+(ro()?'disabled':'')+'>'+RULES.map(([v,t])=>'<option value="'+v+'"'+(rule(h.k,n)===v?' selected':'')+'>'+t.replace('א׳',esc(short('A'))).replace('ב׳',esc(short('B')))+'</option>').join('')+'</select>'};
 const famRow=h=>'<div class="famrow"><button class="cdot" style="--c:'+fam(h).c+'" data-a="colopen" data-v="'+h+'" aria-label="צבע של '+esc(fam(h).n)+'" aria-expanded="'+(colOpen===h)+'" '+(ro()?'disabled':'')+'></button><input class="in" id="fn-'+h+'" value="'+esc(fam(h).n)+'" aria-label="שם המשפחה" '+(ro()?'disabled':'')+'></div>'+
 (colOpen===h&&!ro()?'<div class="swpop">'+COLORS.map(c=>'<button style="--c:'+c+'" aria-label="צבע" aria-pressed="'+(fam(h).c===c)+'" data-a="col" data-h="'+h+'" data-v="'+c+'"></button>').join('')+'</div>':'');
@@ -271,7 +272,7 @@ if(!F){$('#ovl').innerHTML='';return}
 const fut=F.date>TODAY,isHol=F.cat==='hol',isShab=F.cat==='shab',named=!isHol&&!isShab;
 const err=f=>F.err===f||(f==='date'&&F.err==='fri')?'<p class="err">'+({host:named?'בחרו מאיזה צד':'בחרו איפה הייתם',title:'כתבו שם לאירוע',date:'בחרו תאריך',fri:'זה לא יום שישי. לשבת בוחרים את יום שישי של אותו סוף שבוע'}[F.err])+'</p>':'';
 let h='<div class="ov" data-a="close"><form class="sheet" id="frm" role="dialog" aria-label="אירוע"><div style="display:flex;justify-content:space-between;align-items:center"><h2>'+(F.id?'עריכה':'אירוע חדש')+'</h2><button type="button" class="btn ghost" data-a="close" aria-label="סגירה">✕</button></div>';
-h+='<label class="f">מה?</label><div class="chips">'+CATS.map(c=>chip('fc',c.k,F.cat,c.n)).join('')+'</div>';
+h+='<label class="f">מה?</label><div class="chips row1">'+CATS.map(c=>chip('fc',c.k,F.cat,c.n)).join('')+'</div>';
 if(isHol){h+='<label class="f">איזה חג?</label><div class="chips">'+HOL.map(x=>chip('fh',x.k,F.hol,x.n)).join('')+'</div>';
 if(hasN(F.hol))h+='<label class="f">'+(F.hol==='han'?'איזה נר?':'איזה ערב?')+'</label><div class="chips">'+Array.from({length:nCount(F.hol)},(_,i)=>chip('fn',i+1,F.n||1,F.hol==='han'?'נר '+(i+1):nightLab(F.hol,i+1))).join('')+'</div>';
 h+='<p class="note">'+whenTxt(F.hol,F.date)+'</p>';
@@ -395,7 +396,8 @@ if(a==='create'){t.disabled=true;createHousehold(authUser,{fam:structuredClone(D
 if(needJoin())return;
 if(a==='tab'){tab=v;saveUI();render();top0();return}
 if(a==='lview'){LF.view=v;saveUI();render();return}
-if(a==='fcat'){LF.cat=v;LF.hol='all';saveUI();render();return}
+if(a==='fcat'){LF.cat=v;LF.hol='all';shMore=1;saveUI();render();return}
+if(a==='shmore'){shMore+=3;render();return}
 if(a==='fhol'){LF.hol=v;saveUI();render();return}
 if(a==='fwed'){LF.wed=v;saveUI();render();return}
 if(a==='weds'){tab='log';LF={...LF,view:'list',cat:'wed',wed:'up'};saveUI();render();top0();return}
@@ -433,6 +435,7 @@ const {err,...rest}=F;
 const e={...rest,id:F.id||uid(),ts:F.ts||Date.now(),hol:F.cat==='hol'?F.hol:'',n:F.cat==='hol'?(F.n||1):1,place:F.host==='oth'?F.place:'',venue:named?(F.venue||''):'',gift:F.gift?String(F.gift).replace(/[^\d.]/g,''):'',status:F.cat==='wed'?(F.status||'invited'):''};
 const isNew=!F.id;F=null;drawForm();putEv(e);toast(isNew?'נשמר: '+title(e):'העדכון נשמר')});
 document.addEventListener('change',ev=>{const t=ev.target;
+if(t.id==='fhol'){LF.hol=t.value;saveUI();render();return}
 if(t.id==='f-date'&&F){readForm();const bad=F.cat==='shab'&&!isFri(F.date);if(bad!==(F.err==='fri')){F.err=bad?'fri':'';drawForm()}return}
 if(t.id==='imp'&&t.files?.[0]){importFile(t.files[0]);t.value='';return}
 if(t.dataset.rule){putCfg({rules:{...cfg.rules,[t.dataset.rule]:t.value}});return}
