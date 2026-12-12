@@ -20,16 +20,15 @@ const APP_URL=location.origin;
 const ORD=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שביעי','שמיני'];
 
 /* ev:false = gathering at the end of the day itself (break fast); otherwise the evening before.
-   nights: holidays with more than one evening. rh: both evenings are in the rotation. han: any of 8 candles can be logged. */
+   parts: evenings of one holiday that each have their own rotation (o = days after the first one, fn = full name).
+   nights: Hanukkah, where any of 8 candles can be logged and the rotation is per holiday. */
 const HOL=[
-{k:'rh',n:'ראש השנה',m:'Tishri',d:1,r:'alt',nights:2},
+{k:'rh',n:'ראש השנה',m:'Tishri',d:1,r:'alt',parts:[{l:'ערב ראשון',o:0},{l:'ערב שני',o:1}]},
 {k:'yk',n:'יום כיפור',sub:'שבירת הצום',m:'Tishri',d:10,r:'alt',ev:false},
-{k:'suk',n:'סוכות',m:'Tishri',d:15,r:'alt'},
-{k:'st',n:'שמחת תורה',m:'Tishri',d:22,r:'none'},
+{k:'suk',n:'סוכות',m:'Tishri',d:15,r:'alt',parts:[{l:'ערב סוכות',fn:'סוכות',o:0},{l:'שמחת תורה',fn:'שמחת תורה',o:7}]},
 {k:'han',n:'חנוכה',m:'Kislev',d:25,r:'none',nights:8},
 {k:'pur',n:'פורים',m:['Adar','Adar II'],d:14,r:'none'},
-{k:'pes',n:'פסח',sub:'ליל הסדר',m:'Nisan',d:15,r:'alt'},
-{k:'pes7',n:'שביעי של פסח',m:'Nisan',d:21,r:'alt'},
+{k:'pes',n:'פסח',m:'Nisan',d:15,r:'alt',parts:[{l:'ליל הסדר',fn:'פסח · ליל הסדר',o:0},{l:'שביעי של פסח',fn:'שביעי של פסח',o:6}]},
 {k:'atz',n:'יום העצמאות',m:'Iyar',d:5,r:'none'},
 {k:'shav',n:'שבועות',m:'Sivan',d:6,r:'alt'}];
 const HM=Object.fromEntries(HOL.map(h=>[h.k,h]));
@@ -39,9 +38,14 @@ const COLORS=['#2563eb','#e8731a','#0f9d8a','#c0347a','#7c4dcc','#b8860b'];
 const RULES=[['alt','מתחלף כל שנה'],['A','תמיד אצל א׳'],['B','תמיד אצל ב׳'],['none','לא בסבב']];
 const STAT=[['invited','הוזמנו'],['yes','אישרנו הגעה'],['no','לא מגיעים']];
 const ROLES={admin:'מנהל',edit:'עריכה',view:'צפייה בלבד'};
-const nightLab=(k,n)=>k==='rh'?'ערב '+ORD[n-1]:k==='han'?'נר '+ORD[n-1]:'';
-const hasN=k=>HM[k]?.nights>1;
-const holName=(k,n)=>(HM[k]?.n||'חג')+(hasN(k)?' · '+nightLab(k,n||1):'');
+const partOf=(k,n)=>HM[k]?.parts?.[(n||1)-1];
+const nightLab=(k,n)=>partOf(k,n)?.l||(k==='han'?'נר '+ORD[(n||1)-1]:'');
+const hasN=k=>Boolean(HM[k]?.parts||HM[k]?.nights);
+const nCount=k=>HM[k]?.parts?.length||HM[k]?.nights||1;
+const holName=(k,n)=>{const p=partOf(k,n);return p?(p.fn||HM[k].n+' · '+p.l):(HM[k]?.n||'חג')+(k==='han'?' · '+nightLab(k,n):'')};
+/* Older versions stored שביעי של פסח and שמחת תורה as holidays of their own. */
+const LEGACY={pes7:['pes',2],st:['suk',2]};
+const normEv=e=>e&&e.cat==='hol'&&LEGACY[e.hol]?{...e,hol:LEGACY[e.hol][0],n:LEGACY[e.hol][1]}:e;
 const evening=(k,date)=>HM[k]?.ev===false?date:addD(date,-1);
 const whenTxt=(k,date)=>fmt(evening(k,date))+' בערב';
 
@@ -54,8 +58,8 @@ for(let t=Date.UTC(Y0,0,1);t<Date.UTC(Y1,0,1);t+=864e5){
 const p=hf.formatToParts(new Date(t));const m=p.find(x=>x.type==='month').value,d=+p.find(x=>x.type==='day').value;
 for(const h of HOL){if(h.d===d&&(Array.isArray(h.m)?h.m.includes(m):h.m===m)){let tt=t;
 if(h.k==='atz'){const w=new Date(t).getUTCDay();if(w===5)tt-=864e5;else if(w===6)tt-=2*864e5;else if(w===1)tt+=864e5}
-OCC.push({k:h.k,n:1,date:isoU(tt)});
-if(h.k==='rh')OCC.push({k:h.k,n:2,date:isoU(tt+864e5)})}}}
+(h.parts||[{o:0}]).forEach((pt,i)=>OCC.push({k:h.k,n:i+1,date:isoU(tt+pt.o*864e5)}))}}}
+OCC.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
 }catch(e){}
 
 /* ---------- state ---------- */
@@ -126,7 +130,7 @@ const got={h:false,e:false,m:false};
 const done=()=>{if(got.h&&got.e&&got.m&&phase==='loading'){phase='ready';ready=true;render()}};
 unsub=subscribe(h,{
 onHousehold:(d,cache)=>{if(d)cfg=fixCfg(d);applyCfg();if(!cache)got.h=true;done();if(ready)render()},
-onEvents:(o,cache)=>{EV=o;if(!cache)got.e=true;done();if(ready)render()},
+onEvents:(o,cache)=>{for(const id in o)o[id]=normEv(o[id]);EV=o;if(!cache)got.e=true;done();if(ready)render()},
 onMembers:(o,cache)=>{MEM=o;if(!cache){got.m=true;if(!o[me]){removed();return}}done();if(ready)render()},
 onError:err=>{console.error(err);if(err?.code==='permission-denied')removed();else{stale=true;setMode()}}
 });
@@ -142,16 +146,18 @@ const o=tracked()[0];
 if(!o)return'<div class="hero"><small>אין חגים בסבב בשנה הקרובה</small></div>';
 const h=HM[o.k],st=status(o);
 const past=OCC.filter(x=>x.k===o.k&&x.n===o.n&&x.date<o.date).slice(-4);
-const strip=past.map(x=>{const a=actual(x.k,x.n,x.date);const lab=a?(a.host==='A'||a.host==='B'?short(a.host):hName(a.host,a)):'לא ידוע';return'<span><b style="--c:'+(a?hCol(a.host):'rgba(255,255,255,.15)')+'">'+esc(lab)+'</b>'+yr(x.date)+'</span>'}).join('');
+const strip=past.map(x=>{const a=actual(x.k,x.n,x.date);const lab=a?(a.host==='A'||a.host==='B'?short(a.host):hName(a.host,a)):'לא ידוע';return'<span'+(a?'':' class="unk"')+'><b style="--c:'+(a?hCol(a.host):'var(--line)')+'">'+esc(lab)+'</b>'+yr(x.date)+'</span>'}).join('');
+const days=dayN(evening(o.k,o.date))-dayN(TODAY);
+const cd=days<=1?'<div class="cd"><b>'+(days<=0?'הערב':'מחר')+'</b></div>':'<div class="cd"><b>'+days+'</b><span>ימים</span></div>';
 let btns='';
 const dd='data-k="'+o.k+'" data-n="'+o.n+'" data-d="'+o.date+'"';
 if(st?.done)btns='<span class="saved">נשמר ביומן</span><button class="btn ghost edit-only" data-a="edit" data-id="'+esc(st.e.id)+'">שינוי</button>';
 else if(st?.h)btns='<button class="btn edit-only" data-a="confirm" '+dd+' data-h="'+st.h+'">לאשר: '+esc(atName(st.h))+'</button><button class="btn ghost edit-only" data-a="occ" '+dd+'>בחירה אחרת</button>';
 else btns='<button class="btn edit-only" data-a="occ" '+dd+'>לבחור איפה נהיה</button>';
-return'<div class="hero"><small>החג הבא</small><h2>'+h.n+'</h2><div class="when">'+(hasN(o.k)?nightLab(o.k,o.n)+' · ':h.sub?h.sub+' · ':'')+whenTxt(o.k,o.date)+' · '+until(evening(o.k,o.date))+'</div>'+
-'<div class="hlab">'+(st?.done?'התכנון שנקבע':'לפי הסבב')+'</div>'+
-'<div class="host" style="--c:'+hCol(st?.h)+'"><i></i>'+(st?.h?esc(atName(st.h,st.e)):'עוד לא ידוע')+'</div>'+
-(st?.done?'':'<div class="why">'+esc(st?.why||'')+'</div>')+
+return'<div class="hero" style="--c:'+(st?.h?hCol(st.h):'var(--acc)')+'"><div class="hhead"><div><span class="kick">החג הבא</span><h2>'+h.n+'</h2><div class="when">'+(h.parts?nightLab(o.k,o.n)+' · ':h.sub?h.sub+' · ':'')+whenTxt(o.k,o.date)+'</div></div>'+cd+'</div>'+
+'<div class="hbox"><div class="hlab">'+(st?.done?'התכנון שנקבע':'לפי הסבב')+'</div>'+
+'<div class="host"><i></i>'+(st?.h?esc(atName(st.h,st.e)):'עוד לא ידוע')+'</div>'+
+(st?.done?'':'<div class="why">'+esc(st?.why||'')+'</div>')+'</div>'+
 (past.some(x=>actual(x.k,x.n,x.date))?'<div class="hlab">בשנים הקודמות</div><div class="strip">'+strip+'</div>':'')+'<div class="hbtns">'+btns+'</div></div>';
 }
 function friday(){const w=new Date(dayN(TODAY)*864e5).getUTCDay();return w===5?TODAY:w===6?addD(TODAY,-1):addD(TODAY,5-w)}
@@ -199,17 +205,17 @@ return h+out+'</div>';
 function tableHTML(){
 const Y=yr(TODAY),ys=[Y-3,Y-2,Y-1,Y,Y+1];
 const lab=(h,e)=>esc(h==='A'||h==='B'?short(h):hName(h,e));
-const rows=HOL.flatMap(h=>Array.from({length:h.k==='rh'?2:1},(_,i)=>({h,n:i+1})));
+const rows=HOL.flatMap(h=>Array.from({length:h.parts?.length||1},(_,i)=>({h,n:i+1})));
 return'<section><div class="card scroll"><table><thead><tr><th>חג</th>'+ys.map(y=>'<th>'+y+'</th>').join('')+'</tr></thead><tbody>'+
-rows.map(({h,n})=>'<tr><td>'+(h.k==='rh'?'ראש השנה, ערב '+ORD[n-1]:h.n)+'</td>'+ys.map(y=>{const o=OCC.find(o=>o.k===h.k&&o.n===n&&yr(o.date)===y);if(!o)return'<td>–</td>';const a=actual(h.k,n,o.date);
+rows.map(({h,n})=>'<tr><td>'+(h.parts?holName(h.k,n):h.n)+'</td>'+ys.map(y=>{const o=OCC.find(o=>o.k===h.k&&o.n===n&&yr(o.date)===y);if(!o)return'<td>–</td>';const a=actual(h.k,n,o.date);
 if(a)return'<td><span class="tag'+(a.date>TODAY?' p':'')+'" style="--c:'+hCol(a.host)+'">'+lab(a.host,a)+'</span></td>';
 if(o.date>=TODAY){const p=predict(h.k,n,o.date);if(p?.h)return'<td><span class="tag p" style="--c:'+hCol(p.h)+'">'+lab(p.h)+'</span></td>'}
 return'<td style="color:var(--mut)">–</td>'}).join('')+'</tr>').join('')+'</tbody></table></div><p class="note">מלא: היינו שם · מקווקו: צפוי לפי הסבב</p></section>';
 }
 function shareText(kind){const c=kind==='edit'?cfg.codeEdit:cfg.codeView;return(kind==='edit'?'הצטרפות ל־FairShare של המשפחה שלנו, עם הרשאת עריכה.':'הצטרפות ל־FairShare של המשפחה שלנו, כדי לראות איפה אנחנו בכל חג ואירוע.')+'\nקוד הצטרפות: '+c+'\n'+APP_URL}
 function invHTML(kind){const c=kind==='edit'?cfg.codeEdit:cfg.codeView;
-return'<div class="inv"><h4>'+(kind==='edit'?'בן או בת זוג: עריכה':'המשפחה המורחבת: צפייה בלבד')+'</h4>'+
-(c?'<div class="code">'+esc(c)+'</div><div class="btns"><a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(shareText(kind))+'">שליחה בוואטסאפ</a><button class="btn ghost" data-a="copycode" data-v="'+kind+'">העתקה</button>'+(isAdmin()?'<button class="link" data-a="mkcode" data-v="'+kind+'">קוד חדש</button>':'')+'</div>':'<div class="btns" style="margin-top:10px"><button class="btn" data-a="mkcode" data-v="'+kind+'">יצירת קוד</button></div>')+'</div>';
+return'<div class="inv"><div class="ivh"><b>'+(kind==='edit'?'קוד עריכה':'קוד צפייה')+'</b> · '+(kind==='edit'?'לבן או בת הזוג':'למשפחה המורחבת')+'</div>'+
+(c?'<div class="ivr"><span class="code">'+esc(c)+'</span><a class="btn sm wa" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(shareText(kind))+'">וואטסאפ</a><button class="btn sm ghost" data-a="copycode" data-v="'+kind+'">העתקה</button>'+(isAdmin()?'<button class="btn sm ghost" data-a="mkcode" data-v="'+kind+'" title="קוד חדש" aria-label="קוד חדש">↻</button>':'')+'</div>':'<div class="ivr"><button class="btn sm" data-a="mkcode" data-v="'+kind+'">יצירת קוד</button></div>')+'</div>';
 }
 function memHTML(){
 const ids=Object.keys(MEM).sort((a,b)=>(MEM[b].role==='admin')-(MEM[a].role==='admin'));
@@ -220,17 +226,15 @@ const ctl=m.role==='admin'?'<span class="pill">מנהל</span>':adm?'<select cla
 return'<div class="mem"><span class="nm">'+esc(nm)+'<span>'+esc(sub)+'</span></span>'+ctl+'</div>'}).join('');
 }
 function setHTML(){
-const r=role(),isAdmin=r==='admin';
-return'<section><div class="sh"><h3>שתי המשפחות</h3></div><div class="card">'+['A','B'].map(h=>'<div class="famrow"><input class="in" id="fn-'+h+'" value="'+esc(fam(h).n)+'" aria-label="שם המשפחה" '+(ro()?'disabled':'')+'><div class="sw edit-only">'+COLORS.map(c=>'<button style="--c:'+c+'" aria-label="צבע" aria-pressed="'+(fam(h).c===c)+'" data-a="col" data-h="'+h+'" data-v="'+c+'"></button>').join('')+'</div></div>').join('')+'</div></section>'+
-'<section><div class="sh"><h3>איך מתחלקים החגים</h3></div><div class="card">'+HOL.map(h=>'<div class="rule"><span>'+h.n+'</span><select class="in" data-rule="'+h.k+'" '+(ro()?'disabled':'')+'>'+RULES.map(([v,n])=>'<option value="'+v+'"'+(rule(h.k)===v?' selected':'')+'>'+n.replace('א׳',esc(short('A'))).replace('ב׳',esc(short('B')))+'</option>').join('')+'</select></div>').join('')+'</div><p class="note">״מתחלף כל שנה״: השנה אצל משפחה אחת, ובשנה הבאה אצל השנייה. בראש השנה כל ערב מתחלף בנפרד.</p></section>'+
-'<section><div class="sh"><h3>הרשאות</h3></div><div class="card pad">'+
-'<div style="font-weight:500">מי משתתף בלוח</div>'+memHTML()+'</div>'+
-(isAdmin||r==='edit'?'<div class="sh" style="margin-top:18px"><h3>הזמנת בני משפחה</h3></div><div class="card pad" style="padding-block:4px">'+(isAdmin?invHTML('edit'):'')+invHTML('view')+'</div>':'')+
-'<p class="note">מי שמקבל קוד עריכה יכול להוסיף ולשנות אירועים. מי שמקבל קוד צפייה רואה הכל, אבל לא יכול לשנות. רק המנהל יכול לשנות הרשאות או להסיר משתתפים.</p>'+
-'</section>'+
-'<section class="edit-only"><div class="sh"><h3>נתונים</h3></div><div class="card pad"><div class="btns">'+(evs().length?'':'<button class="btn" data-a="demo">טעינת נתוני דוגמה</button>')+(isAdmin?'<label class="btn ghost" tabindex="0">ייבוא מהגרסה הקודמת<input type="file" id="imp" accept=".json,application/json" hidden></label><button class="btn danger" data-a="wipe">מחיקת כל הנתונים</button>':'')+'</div>'+
-'<p class="note">הנתונים נשמרים בענן ומשותפים לכל המשתתפים.</p></div></section>'+
-'<section><div class="btns"><button class="btn ghost" data-a="logout">התנתקות</button></div></section>';
+const r=role(),isAdmin=r==='admin',u=authUser||{};
+const ruleSel=h=>'<select class="in" data-rule="'+h.k+'" aria-label="'+esc(h.n)+'" '+(ro()?'disabled':'')+'>'+RULES.map(([v,n])=>'<option value="'+v+'"'+(rule(h.k)===v?' selected':'')+'>'+n.replace('א׳',esc(short('A'))).replace('ב׳',esc(short('B')))+'</option>').join('')+'</select>';
+return'<section><div class="acct card"><span class="av">'+esc((u.displayName||u.email||'?').trim()[0]||'?')+'</span><span class="nm">'+esc(u.displayName||'')+'<span>'+esc(u.email||'')+' · '+esc(ROLES[r]||'')+'</span></span><button class="link" data-a="logout">התנתקות</button></div></section>'+
+'<section><div class="sh"><h3>שתי המשפחות</h3></div><div class="card">'+['A','B'].map(h=>'<div class="famrow"><input class="in" id="fn-'+h+'" value="'+esc(fam(h).n)+'" aria-label="שם המשפחה" '+(ro()?'disabled':'')+'><div class="sw edit-only">'+COLORS.map(c=>'<button style="--c:'+c+'" aria-label="צבע" aria-pressed="'+(fam(h).c===c)+'" data-a="col" data-h="'+h+'" data-v="'+c+'"></button>').join('')+'</div></div>').join('')+'</div></section>'+
+'<section><div class="sh"><h3>סבב החגים</h3></div><div class="card">'+HOL.map(h=>'<div class="rule"><span>'+h.n+'</span>'+ruleSel(h)+'</div>').join('')+'</div><p class="note">בחגים עם כמה ערבים (ראש השנה, סוכות, פסח) כל ערב מתחלף בנפרד.</p></section>'+
+'<section><div class="sh"><h3>שיתוף והרשאות</h3></div><div class="card">'+memHTML()+
+(isAdmin||r==='edit'?(isAdmin?invHTML('edit'):'')+invHTML('view'):'')+'</div>'+
+'<p class="note">עריכה: מוסיפים ומשנים. צפייה: רואים הכל בלי לשנות. רק המנהל משנה הרשאות.</p></section>'+
+'<section class="edit-only"><div class="sh"><h3>נתונים</h3></div><div class="btns">'+(evs().length?'':'<button class="btn sm ghost" data-a="demo">טעינת נתוני דוגמה</button>')+(isAdmin?'<label class="btn sm ghost" tabindex="0">ייבוא מהגרסה הקודמת<input type="file" id="imp" accept=".json,application/json" hidden></label><button class="btn sm ghost dz" data-a="wipe">מחיקת כל הנתונים</button>':'')+'</div></section>';
 }
 function onboardHTML(){const n=(authUser?.displayName||'').split(' ')[0];
 return'<div class="card pad" style="margin-top:30px"><h3 style="font-size:26px">'+(n?'שלום '+esc(n)+'!':'ברוכים הבאים!')+'</h3><p>כדי להתחיל, פותחים לוח משפחתי חדש, או מצטרפים ללוח קיים עם קוד שקיבלתם.</p>'+
@@ -239,7 +243,7 @@ return'<div class="card pad" style="margin-top:30px"><h3 style="font-size:26px">
 '<div class="btns" style="margin-top:8px"><button class="link" data-a="logout">התנתקות</button></div></div>'}
 function emptyHTML(){return'<div class="empty" style="padding-top:40px"><h3>עוד אין רישומים</h3><p>מתחילים מהגדרת שמות שתי המשפחות, או טוענים נתוני דוגמה כדי לראות איך זה נראה.</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap" class="edit-only"><button class="btn" data-a="demo">טעינת נתוני דוגמה</button><button class="btn ghost" data-a="tab" data-v="set">הגדרת משפחות</button></div></div>'}
 function render(){
-setMode();
+setMode();document.body.dataset.tab=tab;
 $('#hero').innerHTML=tab==='home'&&phase==='ready'?heroHTML():'';
 document.querySelectorAll('nav button[data-v]').forEach(b=>b.setAttribute('aria-current',b.dataset.v===tab?'page':'false'));
 if(phase==='out'||phase==='boot')return;
@@ -253,7 +257,7 @@ const top0=()=>{$('#scr').scrollTop=0};
 /* ---------- add / edit sheet ---------- */
 let F=null;
 function nearestOcc(k){return OCC.find(x=>x.k===k&&x.n===1&&dayN(x.date)>=dayN(TODAY)-10)?.date||TODAY}
-function holDate(){F.date=addD(nearestOcc(F.hol),(F.n||1)-1)}
+function holDate(){F.date=addD(nearestOcc(F.hol),partOf(F.hol,F.n)?partOf(F.hol,F.n).o:(F.n||1)-1)}
 function openForm(e){F=e?{...e,err:''}:{id:null,cat:'hol',hol:(tracked()[0]||{}).k||'rh',n:1,date:'',host:'',place:'',title:'',gift:'',status:'invited',note:'',err:''};if(!F.date){if(F.cat==='hol')holDate();else F.date=TODAY}drawForm()}
 function drawForm(){
 if(!F){$('#ovl').innerHTML='';return}
@@ -262,12 +266,13 @@ const err=f=>F.err===f?'<p class="err">'+({host:named?'בחרו מאיזה צד'
 let h='<div class="ov" data-a="close"><form class="sheet" id="frm" role="dialog" aria-label="אירוע"><div style="display:flex;justify-content:space-between;align-items:center"><h2>'+(F.id?'עריכה':'אירוע חדש')+'</h2><button type="button" class="btn ghost" data-a="close" aria-label="סגירה">✕</button></div>';
 h+='<label class="f">מה?</label><div class="chips">'+CATS.map(c=>chip('fc',c.k,F.cat,c.n)).join('')+'</div>';
 if(isHol){h+='<label class="f">איזה חג?</label><div class="chips">'+HOL.map(x=>chip('fh',x.k,F.hol,x.n)).join('')+'</div>';
-if(hasN(F.hol))h+='<label class="f">'+(F.hol==='han'?'איזה נר?':'איזה ערב?')+'</label><div class="chips">'+Array.from({length:HM[F.hol].nights},(_,i)=>chip('fn',i+1,F.n||1,F.hol==='han'?'נר '+(i+1):'ערב '+ORD[i])).join('')+'</div>';
+if(hasN(F.hol))h+='<label class="f">'+(F.hol==='han'?'איזה נר?':'איזה ערב?')+'</label><div class="chips">'+Array.from({length:nCount(F.hol)},(_,i)=>chip('fn',i+1,F.n||1,F.hol==='han'?'נר '+(i+1):nightLab(F.hol,i+1))).join('')+'</div>';
 h+='<p class="note">'+whenTxt(F.hol,F.date)+'</p>';
 if(!F.id&&!F.host){const p=predict(F.hol,F.hol==='han'?1:(F.n||1),F.date);if(p?.h)h+='<p class="note">לפי הסבב: '+esc(atName(p.h))+'</p>'}}
 if(named)h+='<label class="f" for="f-title">'+(F.cat==='wed'?'של מי החתונה?':'מה האירוע?')+'</label><input class="in" id="f-title" value="'+esc(F.title)+'" placeholder="'+(F.cat==='wed'?'למשל: נועה ואיתי':'למשל: ברית לאחיין')+'">'+err('title');
 if(!isHol)h+='<label class="f" for="f-date">תאריך'+(isShab?' (יום שישי)':'')+'</label><input class="in" type="date" id="f-date" value="'+esc(F.date)+'">'+err('date');
-h+='<label class="f">'+(named?'מאיזה צד?':'איפה?')+'</label><div class="chips">'+['A','B','home','oth'].filter(x=>!(named&&x==='home')).map(x=>chip('fho',x,F.host,esc(x==='oth'&&named?'חברים / אחר':hName(x)),hCol(x))).join('')+'</div>'+err('host');
+{const hs=['A','B','home','oth'].filter(x=>!(named&&x==='home'));
+h+='<label class="f">'+(named?'מאיזה צד?':'איפה?')+'</label><div class="hostpick" style="--n:'+hs.length+'">'+hs.map(x=>'<button type="button" class="chip fam" style="--c:'+hCol(x)+'" data-a="fho" data-v="'+x+'" aria-pressed="'+(F.host===x)+'" title="'+esc(hName(x))+'"><i></i><span>'+esc(x==='A'||x==='B'?short(x):x==='oth'?'אחר':hName(x))+'</span></button>').join('')+'</div>'+err('host')}
 if(F.host==='oth')h+='<input class="in" id="f-place" style="margin-top:10px" value="'+esc(F.place)+'" placeholder="'+(named?'למשל: חברים מהעבודה':'אצל מי / איפה?')+'">';
 if(F.cat==='wed'){if(fut)h+='<label class="f">סטטוס</label><div class="chips">'+STAT.map(([v,n])=>chip('fst',v,F.status||'invited',n)).join('')+'</div>';
 h+='<label class="f" for="f-gift">מתנה (₪, לא חובה)</label><input class="in" id="f-gift" inputmode="numeric" value="'+esc(F.gift)+'">'}
@@ -282,8 +287,8 @@ let tt;function toast(m,act){$('#tmsg').textContent=m;const b=$('#tact');b.hidde
 /* ---------- demo data ---------- */
 async function loadDemo(){
 const out=[];let i=0;const add=e=>out.push({id:'demo'+(i++),ts:Date.now(),n:1,place:'',title:'',gift:'',note:'',status:'',...e});
-const start={rh:'A',yk:'B',suk:'B',pes:'B',pes7:'A',shav:'A'};
-for(const k in start){let h=start[k];for(const o of OCC.filter(o=>o.k===k&&o.n===1&&o.date>='2022-09-01'&&o.date<=TODAY)){add({cat:'hol',hol:k,date:o.date,host:h});if(k==='rh')add({cat:'hol',hol:k,n:2,date:addD(o.date,1),host:other(h)});h=other(h)}}
+const start={rh:'A',yk:'B',suk:'B',pes:'B',shav:'A'},second={rh:'B',pes:'A'};
+for(const k in start){let h=start[k],h2=second[k];for(const o of OCC.filter(o=>o.k===k&&o.n===1&&o.date>='2022-09-01'&&o.date<=TODAY)){add({cat:'hol',hol:k,date:o.date,host:h});if(h2){add({cat:'hol',hol:k,n:2,date:addD(o.date,HM[k].parts[1].o),host:h2});h2=other(h2)}h=other(h)}}
 for(const o of OCC.filter(o=>o.k==='han'&&o.date>='2024-01-01'&&o.date<=TODAY)){add({cat:'hol',hol:'han',n:1,date:o.date,host:'home'});add({cat:'hol',hol:'han',n:5,date:addD(o.date,4),host:'B'})}
 const pat=['A','B','home','A','B','A','home','B','A','B','home','A','B','A','home','B'];
 let f=friday();if(f>TODAY)f=addD(f,-7);pat.forEach((h,j)=>add({cat:'shab',date:addD(f,-7*j),host:h}));
@@ -304,7 +309,7 @@ catch(e){console.error(e);er.hidden=false;er.textContent=e.message==='bad-code'?
 const KEYS=['cat','hol','n','date','host','place','title','gift','status','note','ts'];
 async function importFile(f){
 try{const d=JSON.parse(await f.text());
-const list=(Array.isArray(d.events)?d.events:[]).filter(e=>e&&typeof e.id==='string'&&/^\d{4}-\d\d-\d\d$/.test(e.date||'')&&CM[e.cat]).map(e=>{const o={id:e.id.replace(/[^\w-]/g,'_')};for(const k of KEYS)if(e[k]!==undefined)o[k]=e[k];return o});
+const list=(Array.isArray(d.events)?d.events:[]).filter(e=>e&&typeof e.id==='string'&&/^\d{4}-\d\d-\d\d$/.test(e.date||'')&&CM[e.cat]).map(e=>{const o={id:e.id.replace(/[^\w-]/g,'_')};for(const k of KEYS)if(e[k]!==undefined)o[k]=e[k];return normEv(o)});
 if(d.cfg){const c=fixCfg(d.cfg);putCfg({fam:c.fam,rules:c.rules})}
 list.forEach(e=>EV[e.id]=e);render();await saveEvents(hid,list);toast('יובאו '+list.length+' רישומים')}
 catch(e){console.error(e);toast('הקובץ לא תקין')}}
