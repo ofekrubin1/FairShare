@@ -340,8 +340,23 @@ const vh=(x,y,s,t,w)=>'<g transform="translate('+x+' '+y+') scale('+s+')">'+(t==
 const olive=(x,y,s)=>'<g transform="translate('+x+' '+y+') scale('+s+')"><path d="M-1 0 q-1 -6 1 -9 q2 3 1 9z" fill="#8a6a4a"/><circle cx="-5" cy="-11" r="5.5" fill="#8fae78"/><circle cx="4" cy="-12" r="6" fill="#86a86f"/><circle cx="0" cy="-16" r="5.5" fill="#9dbc86"/><circle cx="-2" cy="-17" r="2.4" fill="#b3cf9c"/></g>';
 const cyp=(x,y,s)=>'<g transform="translate('+x+' '+y+') scale('+s+')"><rect x="-1.2" y="-3" width="2.4" height="6" fill="#7a5a3e"/><path d="M0 -30 C5 -20 6 -8 0 -2 C-6 -8 -5 -20 0 -30Z" fill="#4f8f5a"/><path d="M-1 -27 C-3 -18 -3 -10 -1 -5" stroke="#6fb07a" stroke-width="1.6" fill="none" stroke-linecap="round"/></g>';
 const tower=(x,y,s)=>'<g transform="translate('+x+' '+y+') scale('+s+')"><path d="M-5 0 L-3 -16 M5 0 L3 -16 M-4.4 -5 L4.4 -10 M4.4 -5 L-4.4 -10" stroke="#a89f8f" stroke-width="1.1"/><rect x="-7" y="-26" width="14" height="10" rx="2" fill="#e8e1d3"/><rect x="2" y="-26" width="5" height="10" rx="1" fill="#000" opacity=".07"/><path d="M-7.5 -26 L0 -30.5 L7.5 -26Z" fill="#cfc6b5"/><path d="M-7 -21 h14" stroke="#d3cbbb" stroke-width=".7"/></g>';
-$('#vBack').innerHTML=tower(146,163,.95)+vh(159,168,.78,'t','#fffaf2')+olive(171,165,.55)+vh(184,167,.75,'f','#f8f0e4')+cyp(196,164,.45)+vh(207,166,.8,'t','#fdf4e8')+olive(220,164,.5)+vh(233,166,.75,'f','#fffaf2')+vh(252,168,.78,'t','#f8efe2');
-$('#vFront').innerHTML=vh(151,190,1,'f','#fdf6ec')+olive(165,186,.75)+vh(179,189,1,'t','#fffaf2')+cyp(192,184,.6)+vh(205,188,1.05,'t','#f9efe2')+vh(230,189,1,'f','#fffaf2')+olive(246,186,.8)+cyp(256,186,.55);
+/* A gentle hill with a few houses in perspective: farther ones are smaller and paler. */
+{const hy=x=>188-38*Math.exp(-(((x-226)/74)**2));
+const pts=[];for(let x=104;x<=330;x+=4)pts.push(x+' '+hy(x).toFixed(1));
+const hill='<path d="M104 200 L'+pts.join(' L')+' L330 200Z" fill="#b3d897"/><path d="M'+pts.slice(8,30).join(' L')+'" stroke="#d3ecbd" stroke-width="1.6" fill="none"/>';
+const hh=(x,d,sc,roof,wall,op)=>{const b=hy(x)+d;return[b,'<g transform="translate('+x+' '+b.toFixed(1)+') scale('+sc+')" opacity="'+op+'">'+
+'<rect x="-13" y="-14" width="26" height="14" fill="'+wall+'"/><rect x="5" y="-14" width="8" height="14" fill="#000" opacity=".06"/>'+
+'<path d="M-15.5 -13 L-8 -21.5 L8 -21.5 L15.5 -13Z" fill="'+roof+'"/><path d="M2 -21.5 L8 -21.5 L15.5 -13 L6 -13Z" fill="#000" opacity=".12"/>'+
+'<rect x="-9.5" y="-10" width="4.5" height="4.5" rx=".6" fill="#9cc0d8"/><rect x="5.5" y="-10" width="4.5" height="4.5" rx=".6" fill="#9cc0d8"/>'+
+'<path d="M-2.2 0 V-6.5 a2.2 2.2 0 0 1 4.4 0 V0Z" fill="#b07a5e"/></g>']};
+const tree=(x,d,sc,k)=>{const b=hy(x)+d;return[b,k==='c'?cyp(x,b,sc):olive(x,b,sc)]};
+const items=[hh(219,2,.38,'#e39a7c','#f7f1e8',.78),hh(241,4,.4,'#d98a6c','#f7f1e8',.8),
+hh(197,8,.5,'#df8665','#fbf5ec',.9),hh(262,10,.52,'#e07a5a','#fbf5ec',.92),
+hh(231,19,.7,'#e07a5a','#fffaf2',1),hh(178,16,.6,'#d9805f','#fffaf2',.96),
+tree(230,0,.3,'c'),tree(207,4,.34,'o'),tree(252,9,.4,'c'),tree(283,16,.46,'o'),tree(162,12,.46,'c'),tree(212,20,.5,'o')];
+items.sort((a,b)=>a[0]-b[0]);
+$('#vFront').innerHTML=hill+items.map(i=>i[1]).join('');
+$('#vBack').innerHTML='';}
 $('#trees').innerHTML=cyp(148,200,.8)+cyp(178,199,.7)+olive(214,214,.9)+cyp(250,216,1.05);
 }
 const SEQ=['ראש השנה','סוכות','חנוכה','שבת','פורים','פסח','שבועות','שבת'];
