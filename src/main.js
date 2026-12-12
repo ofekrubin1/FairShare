@@ -60,7 +60,7 @@ for(let t=Date.UTC(Y0,0,1);t<Date.UTC(Y1,0,1);t+=864e5){
 const p=hf.formatToParts(new Date(t));const m=p.find(x=>x.type==='month').value,d=+p.find(x=>x.type==='day').value;
 for(const h of HOL){if(h.d===d&&(Array.isArray(h.m)?h.m.includes(m):h.m===m)){let tt=t;
 if(h.k==='atz'){const w=new Date(t).getUTCDay();if(w===5)tt-=864e5;else if(w===6)tt-=2*864e5;else if(w===1)tt+=864e5}
-(h.parts||[{o:0}]).forEach((pt,i)=>OCC.push({k:h.k,n:i+1,date:isoU(tt+pt.o*864e5)}))}}}
+(h.parts||[{o:0}]).forEach((pt,i)=>OCC.push({k:h.k,n:i+1,date:isoU(tt+pt.o*864e5),d0:isoU(tt)}))}}}
 OCC.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
 }catch(e){}
 
@@ -81,7 +81,10 @@ const needJoin=()=>phase==='onboard';
 
 const evs=()=>Object.values(EV);
 /* Each evening of a multi-evening holiday has its own rule (key k_n); older boards stored one rule per holiday. */
-const rule=(k,n)=>{if(HM[k]?.nights)return'none';const p=partOf(k,n);return(p&&cfg.rules?.[k+'_'+(n||1)])||p?.r||cfg.rules?.[k]||HM[k].r};
+/* Hanukkah: the family gathering night (a candle the family picks) is the evening that rotates; the other candles are only logged. */
+const hanN=()=>Math.min(8,Math.max(1,+cfg.hanN||1));
+function syncHan(){const n=hanN();for(const o of OCC)if(o.k==='han'){o.n=n;o.date=addD(o.d0,n-1)}OCC.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0)}
+const rule=(k,n)=>{if(HM[k]?.nights)return(n||1)===hanN()?(cfg.rules?.[k]||HM[k].r):'none';const p=partOf(k,n);return(p&&cfg.rules?.[k+'_'+(n||1)])||p?.r||cfg.rules?.[k]||HM[k].r};
 const fam=h=>cfg.fam?.[h]||DEF.fam[h];
 const short=h=>fam(h).n.replace(/^משפחת\s+/,'');
 const other=h=>h==='A'?'B':'A';
@@ -93,13 +96,12 @@ const byDate=(a,b)=>a.date<b.date?-1:a.date>b.date?1:0;
 const nOf=e=>e.n||1;
 
 function actual(k,n,date){
-if(k==='han')return evs().filter(e=>e.cat==='hol'&&e.hol==='han'&&dayN(e.date)>=dayN(date)-1&&dayN(e.date)<=dayN(date)+8).sort(byDate)[0];
 return evs().find(e=>e.cat==='hol'&&e.hol===k&&nOf(e)===n&&Math.abs(dayN(e.date)-dayN(date))<=3)}
 function predict(k,n,date){
 const r=rule(k,n);
 if(r==='A'||r==='B')return{h:r,why:'לפי ההגדרות: תמיד אצל '+fam(r).n};
 if(r==='none')return null;
-const prev=evs().filter(e=>e.cat==='hol'&&e.hol===k&&(k==='han'||nOf(e)===n)&&(e.host==='A'||e.host==='B')&&dayN(e.date)<dayN(date)-3).sort(byDate).pop();
+const prev=evs().filter(e=>e.cat==='hol'&&e.hol===k&&nOf(e)===n&&(e.host==='A'||e.host==='B')&&dayN(e.date)<dayN(date)-3).sort(byDate).pop();
 if(!prev)return{h:null,why:'אין עדיין היסטוריה לחג הזה'};
 const cnt=OCC.filter(o=>o.k===k&&o.n===n&&dayN(o.date)>dayN(prev.date)+3&&dayN(o.date)<=dayN(date)+3).length;
 return{h:cnt%2?other(prev.host):prev.host,why:'ב־'+yr(prev.date)+' הייתם אצל '+fam(prev.host).n};
@@ -107,7 +109,7 @@ return{h:cnt%2?other(prev.host):prev.host,why:'ב־'+yr(prev.date)+' הייתם 
 function status(o){const a=actual(o.k,o.n,o.date);if(a)return{h:a.host,e:a,done:true};const p=predict(o.k,o.n,o.date);return p?{...p,done:false}:null}
 
 /* ---------- storage (Firestore) ---------- */
-function applyCfg(){document.documentElement.style.setProperty('--A',fam('A').c);document.documentElement.style.setProperty('--B',fam('B').c)}
+function applyCfg(){syncHan();document.documentElement.style.setProperty('--A',fam('A').c);document.documentElement.style.setProperty('--B',fam('B').c)}
 function fixCfg(c){const d=structuredClone(DEF);c=c||{};return{...d,...c,fam:{A:{...d.fam.A,...(c.fam?.A||{})},B:{...d.fam.B,...(c.fam?.B||{})}},rules:{...(c.rules||{})}}}
 function failWrite(err){console.error(err);toast(err?.code==='permission-denied'?'אין לך הרשאה לבצע את השינוי':'השמירה נכשלה, נסו שוב')}
 async function putEv(e){EV[e.id]=e;render();try{await saveEvent(hid,e)}catch(err){failWrite(err)}}
@@ -210,9 +212,9 @@ return h+out+'</div>'+more;
 function tableHTML(){
 const Y=yr(TODAY),ys=[Y-3,Y-2,Y-1,Y,Y+1];
 const lab=(h,e)=>esc(h==='A'||h==='B'?short(h):hName(h,e));
-const rows=HOL.flatMap(h=>Array.from({length:h.parts?.length||1},(_,i)=>({h,n:i+1})));
+const rows=HOL.flatMap(h=>h.nights?[{h,n:hanN()}]:Array.from({length:h.parts?.length||1},(_,i)=>({h,n:i+1})));
 return'<section><div class="card scroll"><table><thead><tr><th>חג</th>'+ys.map(y=>'<th>'+y+'</th>').join('')+'</tr></thead><tbody>'+
-rows.map(({h,n})=>'<tr><td>'+(h.parts?holName(h.k,n):h.n)+'</td>'+ys.map(y=>{const o=OCC.find(o=>o.k===h.k&&o.n===n&&yr(o.date)===y);if(!o)return'<td>–</td>';const a=actual(h.k,n,o.date);
+rows.map(({h,n})=>'<tr><td>'+(h.parts||h.nights?holName(h.k,n):h.n)+'</td>'+ys.map(y=>{const o=OCC.find(o=>o.k===h.k&&o.n===n&&yr(o.date)===y);if(!o)return'<td>–</td>';const a=actual(h.k,n,o.date);
 if(a)return'<td><span class="tag'+(a.date>TODAY?' p':'')+'" style="--c:'+hCol(a.host)+'">'+lab(a.host,a)+'</span></td>';
 if(o.date>=TODAY){const p=predict(h.k,n,o.date);if(p?.h)return'<td><span class="tag p" style="--c:'+hCol(p.h)+'">'+lab(p.h)+'</span></td>'}
 return'<td style="color:var(--mut)">–</td>'}).join('')+'</tr>').join('')+'</tbody></table></div><p class="note">מלא: היינו שם · מקווקו: צפוי לפי הסבב</p></section>';
@@ -239,7 +241,7 @@ const famRow=h=>'<div class="famrow"><button class="cdot" style="--c:'+fam(h).c+
 (colOpen===h&&!ro()?'<div class="swpop">'+COLORS.map(c=>'<button style="--c:'+c+'" aria-label="צבע" aria-pressed="'+(fam(h).c===c)+'" data-a="col" data-h="'+h+'" data-v="'+c+'"></button>').join('')+'</div>':'');
 return'<section><div class="acct card"><span class="av">'+esc((u.displayName||u.email||'?').trim()[0]||'?')+'</span><span class="nm">'+esc(u.displayName||'')+'<span>'+esc(u.email||'')+' · '+esc(ROLES[r]||'')+'</span></span><button class="link" data-a="logout">התנתקות</button></div></section>'+
 '<section><div class="sh"><h3>שתי המשפחות</h3></div><div class="card">'+famRow('A')+famRow('B')+'</div></section>'+
-'<section><div class="sh"><h3>סבב החגים</h3></div><div class="card">'+ruleRows.map(({h,n})=>'<div class="rule"><span>'+(h.parts?holName(h.k,n):h.n)+'</span>'+(h.nights?'<span class="rfix">8 נרות · בלי סבב</span>':ruleSel(h,n))+'</div>').join('')+'</div></section>'+
+'<section><div class="sh"><h3>סבב החגים</h3></div><div class="card">'+ruleRows.map(({h,n})=>'<div class="rule"><span>'+(h.parts?holName(h.k,n):h.n)+'</span>'+(h.nights?ruleSel(h,hanN())+'</div>'+(rule(h.k,hanN())!=='none'?'<div class="rule sub"><span>באיזה נר נפגשים?</span><select class="in" data-hann="1" aria-label="באיזה נר נפגשים" '+(ro()?'disabled':'')+'>'+Array.from({length:8},(_,i)=>'<option value="'+(i+1)+'"'+(hanN()===i+1?' selected':'')+'>נר '+ORD[i]+'</option>').join('')+'</select>':'<div class="rule sub"><p class="rnote">אפשר לקבוע נר מפגש משפחתי שעובר בסבב</p>'):ruleSel(h,n))+'</div>').join('')+'</div></section>'+
 '<section><div class="sh"><h3>שיתוף והרשאות</h3></div><div class="card">'+memHTML()+(isAdmin||r==='edit'?invHTML():'')+'</div>'+
 '<p class="note">אחרי שמישהו מצטרף, בוחרים לו הרשאה: מנהל (מנהל משתתפים), עריכה (מוסיף ומשנה) או צפייה בלבד.</p></section>'+
 '<div class="foot edit-only">'+[evs().length?'':'<button class="link" data-a="demo">טעינת נתוני דוגמה</button>',isAdmin?'<label class="link" tabindex="0">ייבוא מהגרסה הקודמת<input type="file" id="imp" accept=".json,application/json" hidden></label>':'',isAdmin?'<button class="link dz" data-a="wipe">מחיקת כל הנתונים</button>':''].filter(Boolean).join('<span aria-hidden="true">·</span>')+'</div>';
@@ -264,7 +266,7 @@ const top0=()=>{$('#scr').scrollTop=0};
 
 /* ---------- add / edit sheet ---------- */
 let F=null;
-function nearestOcc(k){return OCC.find(x=>x.k===k&&x.n===1&&dayN(x.date)>=dayN(TODAY)-10)?.date||TODAY}
+function nearestOcc(k){return OCC.find(x=>x.k===k&&(HM[k].nights||x.n===1)&&dayN(x.d0)>=dayN(TODAY)-10)?.d0||TODAY}
 function holDate(){F.date=addD(nearestOcc(F.hol),partOf(F.hol,F.n)?partOf(F.hol,F.n).o:(F.n||1)-1)}
 function openForm(e){F=e?{...e,err:''}:{id:null,cat:'hol',hol:(tracked()[0]||{}).k||'rh',n:1,date:'',host:'',place:'',title:'',gift:'',status:'invited',note:'',err:''};if(!F.date){if(F.cat==='hol')holDate();else F.date=TODAY}drawForm()}
 function drawForm(){
@@ -276,7 +278,7 @@ h+='<label class="f">מה?</label><div class="chips row1">'+CATS.map(c=>chip('fc
 if(isHol){h+='<label class="f">איזה חג?</label><div class="chips">'+HOL.map(x=>chip('fh',x.k,F.hol,x.n)).join('')+'</div>';
 if(hasN(F.hol))h+='<label class="f">'+(F.hol==='han'?'איזה נר?':'איזה ערב?')+'</label><div class="chips">'+Array.from({length:nCount(F.hol)},(_,i)=>chip('fn',i+1,F.n||1,F.hol==='han'?'נר '+(i+1):nightLab(F.hol,i+1))).join('')+'</div>';
 h+='<p class="note">'+whenTxt(F.hol,F.date)+'</p>';
-if(!F.id&&!F.host){const p=predict(F.hol,F.hol==='han'?1:(F.n||1),F.date);if(p?.h)h+='<p class="note">לפי הסבב: '+esc(atName(p.h))+'</p>'}}
+if(!F.id&&!F.host){const p=predict(F.hol,F.n||1,F.date);if(p?.h)h+='<p class="note">לפי הסבב: '+esc(atName(p.h))+'</p>'}}
 if(named)h+='<label class="f" for="f-title">'+(F.cat==='wed'?'של מי החתונה?':'מה האירוע?')+'</label><input class="in" id="f-title" value="'+esc(F.title)+'" placeholder="'+(F.cat==='wed'?'למשל: נועה ואיתי':'למשל: ברית לאחיין')+'">'+err('title');
 if(!isHol)h+='<label class="f" for="f-date">תאריך'+(isShab?' (יום שישי)':'')+'</label><input class="in" type="date" id="f-date" value="'+esc(F.date)+'">'+err('date');
 if(named)h+='<label class="f" for="f-venue">'+(F.cat==='wed'?'איפה החתונה?':'איפה האירוע?')+' <span style="opacity:.7">(לא חובה)</span></label><input class="in" id="f-venue" value="'+esc(F.venue||'')+'" placeholder="'+(F.cat==='wed'?'למשל: אולמי הגן, ראשון לציון':'למשל: בבית של סבתא')+'">';
@@ -298,7 +300,7 @@ async function loadDemo(){
 const out=[];let i=0;const add=e=>out.push({id:'demo'+(i++),ts:Date.now(),n:1,place:'',title:'',gift:'',note:'',status:'',...e});
 const start={rh:'A',yk:'B',suk:'B',pes:'B',shav:'A'},second={rh:'B',pes:'A'};
 for(const k in start){let h=start[k],h2=second[k];for(const o of OCC.filter(o=>o.k===k&&o.n===1&&o.date>='2022-09-01'&&o.date<=TODAY)){add({cat:'hol',hol:k,date:o.date,host:h});if(h2){add({cat:'hol',hol:k,n:2,date:addD(o.date,HM[k].parts[1].o),host:h2});h2=other(h2)}h=other(h)}}
-for(const o of OCC.filter(o=>o.k==='han'&&o.date>='2024-01-01'&&o.date<=TODAY)){add({cat:'hol',hol:'han',n:1,date:o.date,host:'home'});add({cat:'hol',hol:'han',n:5,date:addD(o.date,4),host:'B'})}
+for(const o of OCC.filter(o=>o.k==='han'&&o.d0>='2024-01-01'&&o.d0<=TODAY)){add({cat:'hol',hol:'han',n:1,date:o.d0,host:'home'});add({cat:'hol',hol:'han',n:5,date:addD(o.d0,4),host:'B'})}
 const pat=['A','B','home','A','B','A','home','B','A','B','home','A','B','A','home','B'];
 let f=friday();if(f>TODAY)f=addD(f,-7);pat.forEach((h,j)=>add({cat:'shab',date:addD(f,-7*j),host:h}));
 [['נועה ואיתי','2025-06-12','A','',600],['שירה ודניאל','2025-10-23','oth','חברים מהעבודה',500],['מאיה ועומר','2026-08-27','B','',800]].forEach(([t,d,h,p,g])=>add({cat:'wed',title:t,date:d,host:h,place:p,gift:g}));
@@ -439,6 +441,7 @@ if(t.id==='fhol'){LF.hol=t.value;saveUI();render();return}
 if(t.id==='f-date'&&F){readForm();const bad=F.cat==='shab'&&!isFri(F.date);if(bad!==(F.err==='fri')){F.err=bad?'fri':'';drawForm()}return}
 if(t.id==='imp'&&t.files?.[0]){importFile(t.files[0]);t.value='';return}
 if(t.dataset.rule){putCfg({rules:{...cfg.rules,[t.dataset.rule]:t.value}});return}
+if(t.dataset.hann){putCfg({hanN:+t.value});return}
 if(t.dataset.role){const id=t.dataset.role;t.blur();setRole(hid,id,t.value).then(()=>toast('ההרשאה עודכנה')).catch(failWrite);return}
 const m=t.id?.match(/^fn-(A|B)$/);if(m&&t.value.trim()&&t.value.trim()!==fam(m[1]).n){const n=t.value.trim();t.blur();putCfg({fam:{...cfg.fam,[m[1]]:{...fam(m[1]),n}}})}});
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&$('#ovl').innerHTML){F=null;drawForm()}});
