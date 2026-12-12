@@ -200,7 +200,7 @@ let L=evs().filter(e=>(LF.cat==='all'||e.cat===LF.cat||(LF.cat==='fam'&&e.cat===
 if(LF.cat==='wed')L=L.filter(e=>LF.wed==='up'?e.date>=TODAY:e.date<TODAY);
 L.sort(byDate);if(!(LF.cat==='wed'&&LF.wed==='up'))L.reverse();
 const shCut=addD(TODAY,-30*shMore),oldSh=L.filter(e=>e.cat==='shab'&&e.date<shCut).length;if(oldSh)L=L.filter(e=>!(e.cat==='shab'&&e.date<shCut));
-const more=oldSh?'<button class="btn ghost more" data-a="shmore">הצגת שבתות ישנות יותר ('+oldSh+')</button>':'';
+const more=oldSh?'<button class="btn ghost more" data-a="shmore">תצוגה ישנה יותר</button>':'';
 if(!L.length)return h+(more?'<div class="empty">אין שבתות בחודש האחרון</div>'+more:'<div class="empty">אין רישומים שמתאימים לסינון</div>');
 if(LF.cat==='wed'&&LF.wed==='arc'){const g=L.reduce((s,e)=>s+(+e.gift||0),0);if(g)h+='<p class="note">סה״כ מתנות בארכיון: ₪'+g.toLocaleString('he')+'</p>'}
 let out='',y=null;
@@ -233,13 +233,13 @@ return'<div class="mem"><span class="nm">'+esc(nm)+'<span>'+esc(sub)+'</span></s
 }
 function setHTML(){
 const r=role(),isAdmin=r==='admin',u=authUser||{};
-const ruleRows=HOL.filter(h=>!h.nights).flatMap(h=>Array.from({length:h.parts?.length||1},(_,i)=>({h,n:i+1})));
+const ruleRows=HOL.flatMap(h=>Array.from({length:h.parts?.length||1},(_,i)=>({h,n:i+1})));
 const ruleSel=(h,n)=>{const key=h.parts?h.k+'_'+n:h.k;return'<select class="in" data-rule="'+key+'" aria-label="'+esc(holName(h.k,n))+'" '+(ro()?'disabled':'')+'>'+RULES.map(([v,t])=>'<option value="'+v+'"'+(rule(h.k,n)===v?' selected':'')+'>'+t.replace('א׳',esc(short('A'))).replace('ב׳',esc(short('B')))+'</option>').join('')+'</select>'};
 const famRow=h=>'<div class="famrow"><button class="cdot" style="--c:'+fam(h).c+'" data-a="colopen" data-v="'+h+'" aria-label="צבע של '+esc(fam(h).n)+'" aria-expanded="'+(colOpen===h)+'" '+(ro()?'disabled':'')+'></button><input class="in" id="fn-'+h+'" value="'+esc(fam(h).n)+'" aria-label="שם המשפחה" '+(ro()?'disabled':'')+'></div>'+
 (colOpen===h&&!ro()?'<div class="swpop">'+COLORS.map(c=>'<button style="--c:'+c+'" aria-label="צבע" aria-pressed="'+(fam(h).c===c)+'" data-a="col" data-h="'+h+'" data-v="'+c+'"></button>').join('')+'</div>':'');
 return'<section><div class="acct card"><span class="av">'+esc((u.displayName||u.email||'?').trim()[0]||'?')+'</span><span class="nm">'+esc(u.displayName||'')+'<span>'+esc(u.email||'')+' · '+esc(ROLES[r]||'')+'</span></span><button class="link" data-a="logout">התנתקות</button></div></section>'+
 '<section><div class="sh"><h3>שתי המשפחות</h3></div><div class="card">'+famRow('A')+famRow('B')+'</div></section>'+
-'<section><div class="sh"><h3>סבב החגים</h3></div><div class="card">'+ruleRows.map(({h,n})=>'<div class="rule"><span>'+(h.parts?holName(h.k,n):h.n)+'</span>'+ruleSel(h,n)+'</div>').join('')+'</div></section>'+
+'<section><div class="sh"><h3>סבב החגים</h3></div><div class="card">'+ruleRows.map(({h,n})=>'<div class="rule"><span>'+(h.parts?holName(h.k,n):h.n)+'</span>'+(h.nights?'<span class="rfix">8 נרות · בלי סבב</span>':ruleSel(h,n))+'</div>').join('')+'</div></section>'+
 '<section><div class="sh"><h3>שיתוף והרשאות</h3></div><div class="card">'+memHTML()+(isAdmin||r==='edit'?invHTML():'')+'</div>'+
 '<p class="note">אחרי שמישהו מצטרף, בוחרים לו הרשאה: מנהל (מנהל משתתפים), עריכה (מוסיף ומשנה) או צפייה בלבד.</p></section>'+
 '<div class="foot edit-only">'+[evs().length?'':'<button class="link" data-a="demo">טעינת נתוני דוגמה</button>',isAdmin?'<label class="link" tabindex="0">ייבוא מהגרסה הקודמת<input type="file" id="imp" accept=".json,application/json" hidden></label>':'',isAdmin?'<button class="link dz" data-a="wipe">מחיקת כל הנתונים</button>':''].filter(Boolean).join('<span aria-hidden="true">·</span>')+'</div>';

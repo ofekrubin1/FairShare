@@ -245,3 +245,4 @@ section{margin-top:22px}
 .btn.more{display:block;width:100%;margin-top:12px}
 /* the form's five categories fit one row */
 .chips.row1{flex-wrap:nowrap;gap:5px}.chips.row1 .chip{flex:1 1 auto;min-width:0;padding:8px 4px;font-size:13.5px;text-align:center}
+.rule .rfix{font-size:14px;color:var(--mut);padding-inline:14px;min-height:40px;display:flex;align-items:center}
