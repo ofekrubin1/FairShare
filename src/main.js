@@ -25,7 +25,7 @@ const ORD=['ראשון','שני','שלישי','רביעי','חמישי','שיש�
 const HOL=[
 {k:'rh',n:'ראש השנה',m:'Tishri',d:1,r:'alt',parts:[{l:'ערב ראשון',o:0},{l:'ערב שני',o:1}]},
 {k:'yk',n:'יום כיפור',sub:'שבירת הצום',m:'Tishri',d:10,r:'alt',ev:false},
-{k:'suk',n:'סוכות',m:'Tishri',d:15,r:'alt',parts:[{l:'ערב סוכות',fn:'סוכות',o:0},{l:'שמחת תורה',fn:'שמחת תורה',o:7}]},
+{k:'suk',n:'סוכות',m:'Tishri',d:15,r:'alt',parts:[{l:'ערב סוכות',fn:'סוכות',o:0},{l:'שמחת תורה',fn:'שמחת תורה',o:7,r:'none'}]},
 {k:'han',n:'חנוכה',m:'Kislev',d:25,r:'none',nights:8},
 {k:'pur',n:'פורים',m:['Adar','Adar II'],d:14,r:'none'},
 {k:'pes',n:'פסח',m:'Nisan',d:15,r:'alt',parts:[{l:'ליל הסדר',fn:'פסח · ליל הסדר',o:0},{l:'שביעי של פסח',fn:'שביעי של פסח',o:6}]},
@@ -63,10 +63,10 @@ OCC.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
 }catch(e){}
 
 /* ---------- state ---------- */
-const DEF={fam:{A:{n:'משפחה א׳',c:COLORS[0]},B:{n:'משפחה ב׳',c:COLORS[1]}},rules:{},codeEdit:'',codeView:'',demo:false};
+const DEF={fam:{A:{n:'משפחה א׳',c:COLORS[0]},B:{n:'משפחה ב׳',c:COLORS[1]}},rules:{},code:'',demo:false};
 /* phase: boot (auth unknown) · out (landing) · loading · onboard (signed in, no household yet) · ready */
 let cfg=structuredClone(DEF),EV={},MEM={},authUser=null,me=null,hid=null,phase='boot',tab='home',ready=false,unsub=null,stale=false;
-let LF={cat:'all',hol:'all',wed:'up',view:'list'};
+let LF={cat:'all',hol:'all',wed:'up',view:'list'},colOpen=null;
 try{const s=JSON.parse(localStorage.getItem('sv-ui')||'null');if(s){tab=['home','log','set'].includes(s.tab)?s.tab:tab;Object.assign(LF,s.lf||{})}}catch(e){}
 const saveUI=()=>{try{localStorage.setItem('sv-ui',JSON.stringify({tab,lf:LF}))}catch(e){}};
 const showLand=()=>{const out=phase==='out';document.body.classList.toggle('out',out);if(out)setTimeout(landLoop,300)};
@@ -78,7 +78,8 @@ const ro=()=>role()==='view';
 const needJoin=()=>phase==='onboard';
 
 const evs=()=>Object.values(EV);
-const rule=k=>cfg.rules?.[k]||HM[k].r;
+/* Each evening of a multi-evening holiday has its own rule (key k_n); older boards stored one rule per holiday. */
+const rule=(k,n)=>{const p=partOf(k,n);return(p&&cfg.rules?.[k+'_'+(n||1)])||p?.r||cfg.rules?.[k]||HM[k].r};
 const fam=h=>cfg.fam?.[h]||DEF.fam[h];
 const short=h=>fam(h).n.replace(/^משפחת\s+/,'');
 const other=h=>h==='A'?'B':'A';
@@ -93,7 +94,7 @@ function actual(k,n,date){
 if(k==='han')return evs().filter(e=>e.cat==='hol'&&e.hol==='han'&&dayN(e.date)>=dayN(date)-1&&dayN(e.date)<=dayN(date)+8).sort(byDate)[0];
 return evs().find(e=>e.cat==='hol'&&e.hol===k&&nOf(e)===n&&Math.abs(dayN(e.date)-dayN(date))<=3)}
 function predict(k,n,date){
-const r=rule(k);
+const r=rule(k,n);
 if(r==='A'||r==='B')return{h:r,why:'לפי ההגדרות: תמיד אצל '+fam(r).n};
 if(r==='none')return null;
 const prev=evs().filter(e=>e.cat==='hol'&&e.hol===k&&(k==='han'||nOf(e)===n)&&(e.host==='A'||e.host==='B')&&dayN(e.date)<dayN(date)-3).sort(byDate).pop();
@@ -139,7 +140,7 @@ async function removed(){if(phase==='onboard')return;stop();phase='onboard';rend
 
 /* ---------- views ---------- */
 function upcoming(months){const end=addD(TODAY,months*30);return OCC.filter(o=>o.date>=TODAY&&o.date<=end)}
-const tracked=()=>upcoming(14).filter(o=>rule(o.k)!=='none');
+const tracked=()=>upcoming(14).filter(o=>rule(o.k,o.n)!=='none');
 function heroHTML(){
 if(!ready||needJoin())return'';
 const o=tracked()[0];
@@ -212,29 +213,32 @@ if(a)return'<td><span class="tag'+(a.date>TODAY?' p':'')+'" style="--c:'+hCol(a.
 if(o.date>=TODAY){const p=predict(h.k,n,o.date);if(p?.h)return'<td><span class="tag p" style="--c:'+hCol(p.h)+'">'+lab(p.h)+'</span></td>'}
 return'<td style="color:var(--mut)">–</td>'}).join('')+'</tr>').join('')+'</tbody></table></div><p class="note">מלא: היינו שם · מקווקו: צפוי לפי הסבב</p></section>';
 }
-function shareText(kind){const c=kind==='edit'?cfg.codeEdit:cfg.codeView;return(kind==='edit'?'הצטרפות ל־FairShare של המשפחה שלנו, עם הרשאת עריכה.':'הצטרפות ל־FairShare של המשפחה שלנו, כדי לראות איפה אנחנו בכל חג ואירוע.')+'\nקוד הצטרפות: '+c+'\n'+APP_URL}
-function invHTML(kind){const c=kind==='edit'?cfg.codeEdit:cfg.codeView;
-return'<div class="inv"><div class="ivh"><b>'+(kind==='edit'?'קוד עריכה':'קוד צפייה')+'</b> · '+(kind==='edit'?'לבן או בת הזוג':'למשפחה המורחבת')+'</div>'+
-(c?'<div class="ivr"><span class="code">'+esc(c)+'</span><a class="btn sm wa" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(shareText(kind))+'">וואטסאפ</a><button class="btn sm ghost" data-a="copycode" data-v="'+kind+'">העתקה</button>'+(isAdmin()?'<button class="btn sm ghost" data-a="mkcode" data-v="'+kind+'" title="קוד חדש" aria-label="קוד חדש">↻</button>':'')+'</div>':'<div class="ivr"><button class="btn sm" data-a="mkcode" data-v="'+kind+'">יצירת קוד</button></div>')+'</div>';
+function shareText(){return'הצטרפות ל־FairShare של המשפחה שלנו, כדי לראות איפה אנחנו בכל חג ואירוע.\nקוד הצטרפות: '+cfg.code+'\n'+APP_URL}
+function invHTML(){const c=cfg.code;
+return'<div class="inv"><div class="ivh"><b>קוד הצטרפות</b> · מצטרפים עם הרשאת צפייה</div>'+
+(c?'<div class="ivr"><span class="code">'+esc(c)+'</span><a class="btn sm wa" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(shareText())+'">וואטסאפ</a><button class="btn sm ghost" data-a="copycode">העתקה</button>'+(isAdmin()?'<button class="btn sm ghost" data-a="mkcode" title="קוד חדש" aria-label="קוד חדש">↻</button>':'')+'</div>':'<div class="ivr"><button class="btn sm" data-a="mkcode">יצירת קוד</button></div>')+'</div>';
 }
 function memHTML(){
-const ids=Object.keys(MEM).sort((a,b)=>(MEM[b].role==='admin')-(MEM[a].role==='admin'));
+const rank={admin:0,edit:1,view:2};
+const ids=Object.keys(MEM).sort((a,b)=>(b===cfg.owner)-(a===cfg.owner)||(rank[MEM[a].role]??3)-(rank[MEM[b].role]??3));
 const adm=isAdmin();
 return ids.map(id=>{const m=MEM[id];const nm=(m.name||m.email||'משתתף/ת')+(id===me?' (את/ה)':'');
 const sub=[m.name&&m.email?m.email:'',m.at?'הצטרף/ה ב־'+fmt(m.at):''].filter(Boolean).join(' · ');
-const ctl=m.role==='admin'?'<span class="pill">מנהל</span>':adm?'<select class="in" data-role="'+esc(id)+'" aria-label="הרשאה"><option value="edit"'+(m.role==='edit'?' selected':'')+'>עריכה</option><option value="view"'+(m.role==='view'?' selected':'')+'>צפייה בלבד</option></select><button class="x" data-a="rmmem" data-id="'+esc(id)+'">הסרה</button>':'<span class="pill">'+esc(ROLES[m.role]||'')+'</span>';
+const ctl=adm&&id!==me&&id!==cfg.owner?'<select class="in" data-role="'+esc(id)+'" aria-label="הרשאה">'+['admin','edit','view'].map(r=>'<option value="'+r+'"'+(m.role===r?' selected':'')+'>'+ROLES[r]+'</option>').join('')+'</select><button class="x" data-a="rmmem" data-id="'+esc(id)+'" aria-label="הסרה">✕</button>':'<span class="pill">'+esc(ROLES[m.role]||'')+'</span>';
 return'<div class="mem"><span class="nm">'+esc(nm)+'<span>'+esc(sub)+'</span></span>'+ctl+'</div>'}).join('');
 }
 function setHTML(){
 const r=role(),isAdmin=r==='admin',u=authUser||{};
-const ruleSel=h=>'<select class="in" data-rule="'+h.k+'" aria-label="'+esc(h.n)+'" '+(ro()?'disabled':'')+'>'+RULES.map(([v,n])=>'<option value="'+v+'"'+(rule(h.k)===v?' selected':'')+'>'+n.replace('א׳',esc(short('A'))).replace('ב׳',esc(short('B')))+'</option>').join('')+'</select>';
+const ruleRows=HOL.flatMap(h=>Array.from({length:h.parts?.length||1},(_,i)=>({h,n:i+1})));
+const ruleSel=(h,n)=>{const key=h.parts?h.k+'_'+n:h.k;return'<select class="in" data-rule="'+key+'" aria-label="'+esc(holName(h.k,n))+'" '+(ro()?'disabled':'')+'>'+RULES.map(([v,t])=>'<option value="'+v+'"'+(rule(h.k,n)===v?' selected':'')+'>'+t.replace('א׳',esc(short('A'))).replace('ב׳',esc(short('B')))+'</option>').join('')+'</select>'};
+const famRow=h=>'<div class="famrow"><button class="cdot" style="--c:'+fam(h).c+'" data-a="colopen" data-v="'+h+'" aria-label="צבע של '+esc(fam(h).n)+'" aria-expanded="'+(colOpen===h)+'" '+(ro()?'disabled':'')+'></button><input class="in" id="fn-'+h+'" value="'+esc(fam(h).n)+'" aria-label="שם המשפחה" '+(ro()?'disabled':'')+'></div>'+
+(colOpen===h&&!ro()?'<div class="swpop">'+COLORS.map(c=>'<button style="--c:'+c+'" aria-label="צבע" aria-pressed="'+(fam(h).c===c)+'" data-a="col" data-h="'+h+'" data-v="'+c+'"></button>').join('')+'</div>':'');
 return'<section><div class="acct card"><span class="av">'+esc((u.displayName||u.email||'?').trim()[0]||'?')+'</span><span class="nm">'+esc(u.displayName||'')+'<span>'+esc(u.email||'')+' · '+esc(ROLES[r]||'')+'</span></span><button class="link" data-a="logout">התנתקות</button></div></section>'+
-'<section><div class="sh"><h3>שתי המשפחות</h3></div><div class="card">'+['A','B'].map(h=>'<div class="famrow"><input class="in" id="fn-'+h+'" value="'+esc(fam(h).n)+'" aria-label="שם המשפחה" '+(ro()?'disabled':'')+'><div class="sw edit-only">'+COLORS.map(c=>'<button style="--c:'+c+'" aria-label="צבע" aria-pressed="'+(fam(h).c===c)+'" data-a="col" data-h="'+h+'" data-v="'+c+'"></button>').join('')+'</div></div>').join('')+'</div></section>'+
-'<section><div class="sh"><h3>סבב החגים</h3></div><div class="card">'+HOL.map(h=>'<div class="rule"><span>'+h.n+'</span>'+ruleSel(h)+'</div>').join('')+'</div><p class="note">בחגים עם כמה ערבים (ראש השנה, סוכות, פסח) כל ערב מתחלף בנפרד.</p></section>'+
-'<section><div class="sh"><h3>שיתוף והרשאות</h3></div><div class="card">'+memHTML()+
-(isAdmin||r==='edit'?(isAdmin?invHTML('edit'):'')+invHTML('view'):'')+'</div>'+
-'<p class="note">עריכה: מוסיפים ומשנים. צפייה: רואים הכל בלי לשנות. רק המנהל משנה הרשאות.</p></section>'+
-'<section class="edit-only"><div class="sh"><h3>נתונים</h3></div><div class="btns">'+(evs().length?'':'<button class="btn sm ghost" data-a="demo">טעינת נתוני דוגמה</button>')+(isAdmin?'<label class="btn sm ghost" tabindex="0">ייבוא מהגרסה הקודמת<input type="file" id="imp" accept=".json,application/json" hidden></label><button class="btn sm ghost dz" data-a="wipe">מחיקת כל הנתונים</button>':'')+'</div></section>';
+'<section><div class="sh"><h3>שתי המשפחות</h3></div><div class="card">'+famRow('A')+famRow('B')+'</div></section>'+
+'<section><div class="sh"><h3>סבב החגים</h3></div><div class="card">'+ruleRows.map(({h,n})=>'<div class="rule"><span>'+(h.parts?holName(h.k,n):h.n)+'</span>'+ruleSel(h,n)+'</div>').join('')+'</div></section>'+
+'<section><div class="sh"><h3>שיתוף והרשאות</h3></div><div class="card">'+memHTML()+(isAdmin||r==='edit'?invHTML():'')+'</div>'+
+'<p class="note">אחרי שמישהו מצטרף, בוחרים לו הרשאה: מנהל (מנהל משתתפים), עריכה (מוסיף ומשנה) או צפייה בלבד.</p></section>'+
+'<div class="foot edit-only">'+[evs().length?'':'<button class="link" data-a="demo">טעינת נתוני דוגמה</button>',isAdmin?'<label class="link" tabindex="0">ייבוא מהגרסה הקודמת<input type="file" id="imp" accept=".json,application/json" hidden></label>':'',isAdmin?'<button class="link dz" data-a="wipe">מחיקת כל הנתונים</button>':''].filter(Boolean).join('<span aria-hidden="true">·</span>')+'</div>';
 }
 function onboardHTML(){const n=(authUser?.displayName||'').split(' ')[0];
 return'<div class="card pad" style="margin-top:30px"><h3 style="font-size:26px">'+(n?'שלום '+esc(n)+'!':'ברוכים הבאים!')+'</h3><p>כדי להתחיל, פותחים לוח משפחתי חדש, או מצטרפים ללוח קיים עם קוד שקיבלתם.</p>'+
@@ -304,7 +308,7 @@ try{await saveEvents(hid,out);toast('נטענו '+out.length+' רישומים ל
 async function wipe(){const ids=Object.keys(EV);EV={};putCfg({fam:structuredClone(DEF.fam),rules:{},demo:false});
 try{await deleteEvents(hid,ids);toast('כל הנתונים נמחקו')}catch(err){failWrite(err)}}
 async function join(code){const er=$('#j-err');er.hidden=true;
-try{const r=await joinWithCode(authUser,code);openBoard(r.hid);toast(r.role==='edit'?'הצטרפת עם הרשאת עריכה':'הצטרפת עם הרשאת צפייה')}
+try{const r=await joinWithCode(authUser,code);openBoard(r.hid);toast('הצטרפת! מנהל הלוח יכול לתת לך הרשאת עריכה')}
 catch(e){console.error(e);er.hidden=false;er.textContent=e.message==='bad-code'?'הקוד לא נכון. בדקו אותו ונסו שוב.':'ההצטרפות נכשלה. אם כבר הצטרפת ללוח הזה בעבר, בקשו מהמנהל להסיר אותך ולהצטרף מחדש.'}}
 const KEYS=['cat','hol','n','date','host','place','title','gift','status','note','ts'];
 async function importFile(f){
@@ -377,15 +381,16 @@ if(a==='fhol'){LF.hol=v;saveUI();render();return}
 if(a==='fwed'){LF.wed=v;saveUI();render();return}
 if(a==='weds'){tab='log';LF={...LF,view:'list',cat:'wed',wed:'up'};saveUI();render();top0();return}
 if(a==='table'){tab='log';LF.view='table';saveUI();render();top0();return}
-if(a==='copycode'){navigator.clipboard?.writeText(shareText(v)).then(()=>toast('ההזמנה הועתקה'),()=>toast('ההעתקה נחסמה בדפדפן'));return}
+if(a==='copycode'){navigator.clipboard?.writeText(shareText()).then(()=>toast('ההזמנה הועתקה'),()=>toast('ההעתקה נחסמה בדפדפן'));return}
 if(ro())return;
 if(a==='new'){openForm();return}
 if(a==='edit'){openForm(EV[t.dataset.id]);return}
 if(a==='occ'){const k=t.dataset.k,n=+t.dataset.n||1,d=t.dataset.d,e=actual(k,n,d);if(e)openForm(e);else{const p=predict(k,n,d);openForm({id:null,cat:'hol',hol:k,n,date:d,host:p?.h||'',place:'',title:'',gift:'',status:'',note:''})}return}
 if(a==='confirm'){const e={id:uid(),ts:Date.now(),cat:'hol',hol:t.dataset.k,n:+t.dataset.n||1,date:t.dataset.d,host:t.dataset.h,place:'',title:'',gift:'',note:'',status:''};putEv(e);toast('נשמר ביומן',()=>delEv(e.id));return}
 if(a==='shab'){const d=t.dataset.d,cur=evs().find(e=>e.cat==='shab'&&e.date===d);putEv(cur?{...cur,host:t.dataset.h,place:''}:{id:uid(),ts:Date.now(),cat:'shab',date:d,host:t.dataset.h,place:'',title:'',gift:'',note:'',status:''});toast('נשמר: שבת '+atName(t.dataset.h));return}
-if(a==='col'){putCfg({fam:{...cfg.fam,[t.dataset.h]:{...fam(t.dataset.h),c:v}}});return}
-if(a==='mkcode'){if(!isAdmin()&&(v==='edit'||cfg.codeView))return;rotateCode(hid,v,v==='edit'?cfg.codeEdit:cfg.codeView).then(()=>toast('נוצר קוד חדש. הקוד הקודם כבר לא עובד')).catch(failWrite);return}
+if(a==='colopen'){colOpen=colOpen===v?null:v;render();return}
+if(a==='col'){colOpen=null;putCfg({fam:{...cfg.fam,[t.dataset.h]:{...fam(t.dataset.h),c:v}}});return}
+if(a==='mkcode'){if(!isAdmin())return;rotateCode(hid,cfg.code).then(()=>toast('נוצר קוד חדש. הקוד הקודם כבר לא עובד')).catch(failWrite);return}
 if(a==='rmmem'){removeMember(hid,t.dataset.id).then(()=>toast('המשתתף הוסר')).catch(failWrite);return}
 if(a==='demo'){loadDemo();return}
 if(a==='wipe'){F=null;$('#ovl').innerHTML='<div class="ov" data-a="close"><div class="sheet"><h2>למחוק הכל?</h2><p>כל הרישומים וההגדרות יימחקו לכל המשתתפים. אי אפשר לבטל.</p><div class="acts"><button class="btn ghost" data-a="close">ביטול</button><button class="btn danger" data-a="wipeok">מחיקה</button></div></div></div>';return}

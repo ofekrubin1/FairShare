@@ -2,9 +2,10 @@ rules_version = '2';
 
 // FairShare security rules.
 // Roles live in households/{hid}/members/{uid}.role:
-//   admin = created the board (manages people and join codes)
-//   edit  = partner (adds and changes events and settings)
-//   view  = wider family (read only)
+//   admin = manages people and the join code (the creator, plus anyone they make admin)
+//   edit  = adds and changes events and settings
+//   view  = read only. Everyone who joins with the code starts here; an admin changes it.
+// households/{hid}.owner (the creator) can never be demoted or removed.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -15,6 +16,7 @@ service cloud.firestore {
     function canEdit(hid) { return isMember(hid) && myRole(hid) in ['admin', 'edit']; }
     function isAdmin(hid) { return isMember(hid) && myRole(hid) == 'admin'; }
     function codeDoc(code) { return get(/databases/$(database)/documents/joinCodes/$(code)).data; }
+    function ownerOf(hid) { return get(/databases/$(database)/documents/households/$(hid)).data.owner; }
 
     // Each person's pointer to the board they belong to.
     match /users/{uid} {
@@ -26,8 +28,7 @@ service cloud.firestore {
       allow get: if signedIn();
       allow list: if false;
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['hid', 'role'])
-        && request.resource.data.role in ['edit', 'view']
+        && request.resource.data.keys().hasOnly(['hid'])
         && getAfter(/databases/$(database)/documents/households/$(request.resource.data.hid)/members/$(request.auth.uid)).data.role == 'admin';
       allow delete: if isAdmin(resource.data.hid);
       allow update: if false;
@@ -36,9 +37,9 @@ service cloud.firestore {
     match /households/{hid} {
       allow read: if isMember(hid);
       allow create: if signedIn() && request.resource.data.owner == request.auth.uid;
-      // Editors change names, colours and rotation rules; only the admin touches owner and codes.
-      allow update: if isAdmin(hid)
-        || (canEdit(hid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['owner', 'codeEdit', 'codeView']));
+      // Editors change names, colours and rotation rules; only admins touch the join code; nobody changes the owner.
+      allow update: if !request.resource.data.diff(resource.data).affectedKeys().hasAny(['owner'])
+        && (isAdmin(hid) || (canEdit(hid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['code'])));
       allow delete: if false;
 
       match /members/{uid} {
@@ -48,18 +49,17 @@ service cloud.firestore {
           (request.resource.data.role == 'admin'
             && !exists(/databases/$(database)/documents/households/$(hid))
             && getAfter(/databases/$(database)/documents/households/$(hid)).data.owner == uid)
-          // Everyone else joins with a valid code, and gets exactly that code's role.
-          || (request.resource.data.role in ['edit', 'view']
-            && codeDoc(request.resource.data.code).hid == hid
-            && codeDoc(request.resource.data.code).role == request.resource.data.role)
+          // Everyone else joins with the board's code, read-only.
+          || (request.resource.data.role == 'view'
+            && codeDoc(request.resource.data.code).hid == hid)
         );
-        // The admin changes other people's role (never to admin).
-        allow update: if isAdmin(hid) && uid != request.auth.uid
-          && request.resource.data.role in ['edit', 'view']
+        // Admins set other people's role (admin, edit or view), except the owner's.
+        allow update: if isAdmin(hid) && uid != request.auth.uid && uid != ownerOf(hid)
+          && request.resource.data.role in ['admin', 'edit', 'view']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']);
-        // The admin removes others; anyone but the admin may leave.
-        allow delete: if (isAdmin(hid) && uid != request.auth.uid)
-          || (signedIn() && request.auth.uid == uid && resource.data.role != 'admin');
+        // Admins remove others (never the owner); anyone but the owner may leave.
+        allow delete: if uid != ownerOf(hid) && (
+          (isAdmin(hid) && uid != request.auth.uid) || (signedIn() && request.auth.uid == uid));
       }
 
       match /events/{eventId} {

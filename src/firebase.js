@@ -1,10 +1,10 @@
 // Firebase setup and every read/write the app makes.
 // Data model:
 //   users/{uid}                       -> { householdId, name, email }
-//   households/{hid}                  -> { owner, fam, rules, demo, codeEdit, codeView, createdAt }
+//   households/{hid}                  -> { owner, fam, rules, demo, code, createdAt }
 //   households/{hid}/members/{uid}    -> { role: 'admin'|'edit'|'view', name, email, at, code? }
 //   households/{hid}/events/{eid}     -> one logged holiday / shabbat / event
-//   joinCodes/{CODE}                  -> { hid, role }   (looked up by id only, never listed)
+//   joinCodes/{CODE}                  -> { hid }   (looked up by id only, never listed)
 import { initializeApp } from 'firebase/app';
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
@@ -78,25 +78,24 @@ const profile = u => ({ name: u.displayName || '', email: u.email || '' });
 
 export async function createHousehold(user, cfg) {
   const hid = doc(collection(db, 'households')).id;
-  const codeEdit = newCode(), codeView = newCode();
+  const code = newCode();
   const b = writeBatch(db);
-  b.set(doc(db, 'households', hid), { ...cfg, owner: user.uid, codeEdit, codeView, createdAt: today() });
+  b.set(doc(db, 'households', hid), { ...cfg, owner: user.uid, code, createdAt: today() });
   b.set(doc(db, 'households', hid, 'members', user.uid), { role: 'admin', ...profile(user), at: today() });
-  b.set(doc(db, 'joinCodes', codeEdit), { hid, role: 'edit' });
-  b.set(doc(db, 'joinCodes', codeView), { hid, role: 'view' });
+  b.set(doc(db, 'joinCodes', code), { hid });
   b.set(doc(db, 'users', user.uid), { householdId: hid, ...profile(user) }, { merge: true });
   await b.commit();
   return hid;
 }
 
-/** Returns { hid, role } or throws Error('bad-code'). */
+/** Everyone joins read-only; an admin then sets their role. Returns { hid, role } or throws Error('bad-code'). */
 export async function joinWithCode(user, raw) {
   const code = String(raw || '').trim().toUpperCase();
   if (!/^[A-Z0-9]{6}$/.test(code)) throw new Error('bad-code');
   let s;
   try { s = await getDoc(doc(db, 'joinCodes', code)); } catch { throw new Error('bad-code'); }
   if (!s.exists()) throw new Error('bad-code');
-  const { hid, role } = s.data();
+  const { hid } = s.data(), role = 'view';
   const b = writeBatch(db);
   b.set(doc(db, 'households', hid, 'members', user.uid), { role, code, ...profile(user), at: today() });
   b.set(doc(db, 'users', user.uid), { householdId: hid, ...profile(user) }, { merge: true });
@@ -126,11 +125,11 @@ export const saveConfig = (hid, part) => updateDoc(doc(db, 'households', hid), p
 export const setRole = (hid, uid, role) => updateDoc(doc(db, 'households', hid, 'members', uid), { role });
 export const removeMember = (hid, uid) => deleteDoc(doc(db, 'households', hid, 'members', uid));
 
-export async function rotateCode(hid, kind, oldCode) {
+export async function rotateCode(hid, oldCode) {
   const code = newCode(), b = writeBatch(db);
   if (oldCode) b.delete(doc(db, 'joinCodes', oldCode));
-  b.set(doc(db, 'joinCodes', code), { hid, role: kind });
-  b.update(doc(db, 'households', hid), { [kind === 'edit' ? 'codeEdit' : 'codeView']: code });
+  b.set(doc(db, 'joinCodes', code), { hid });
+  b.update(doc(db, 'households', hid), { code });
   await b.commit();
   return code;
 }

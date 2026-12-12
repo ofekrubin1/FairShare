@@ -24,6 +24,8 @@ async function signIn(page,email,name){
   await c.screenshot({path:S+'ui-c1.png'});
   console.log('viewer edit-only visible:',await c.$$eval('.edit-only',e=>e.filter(x=>x.offsetParent).length));
   await a.waitForTimeout(1500); await a.screenshot({path:S+'ui-a3.png',fullPage:true});
+  await a.selectOption('select[data-role]','edit'); await a.waitForTimeout(2500);
+  console.log('after promotion, partner edit-only visible:',await c.$$eval('.edit-only',e=>e.filter(x=>x.offsetParent).length)>0);
   await a.setInputFiles('#imp',require('path').join(__dirname,'sample-import.json')); await a.waitForTimeout(3000);
   console.log('admin toast:',await a.$eval('#toast,.toast',e=>e.textContent).catch(()=>'?'));
   await a.click('[data-a=tab][data-v=list]').catch(()=>{}); 

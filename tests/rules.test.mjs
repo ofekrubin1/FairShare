@@ -1,5 +1,5 @@
 // Security-rules test against the local Firebase emulators.
-// Run: firebase emulators:exec --only auth,firestore --project demo-fairshare "node --test tests/"
+// Run: firebase emulators:exec --only auth,firestore --project demo-fairshare "node --test tests/rules.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { initializeApp, deleteApp } from 'firebase/app';
@@ -22,14 +22,13 @@ const ok = p => assert.doesNotReject(p);
 const denied = async p => { await assert.rejects(p, e => e.code === 'permission-denied'); };
 
 const A = await person('admin'), B = await person('family'), C = await person('partner'), D = await person('stranger');
-const hid = 'h1', EDIT = 'EDIT22', VIEW = 'VIEW33';
+const hid = 'h1', CODE = 'JOIN22';
 
 test('admin creates a board in one batch', async () => {
   const b = writeBatch(A.db);
-  b.set(doc(A.db, 'households', hid), { owner: A.uid, fam: {}, rules: {}, codeEdit: EDIT, codeView: VIEW });
+  b.set(doc(A.db, 'households', hid), { owner: A.uid, fam: {}, rules: {}, code: CODE });
   b.set(doc(A.db, 'households', hid, 'members', A.uid), { role: 'admin', name: 'A' });
-  b.set(doc(A.db, 'joinCodes', EDIT), { hid, role: 'edit' });
-  b.set(doc(A.db, 'joinCodes', VIEW), { hid, role: 'view' });
+  b.set(doc(A.db, 'joinCodes', CODE), { hid });
   b.set(doc(A.db, 'users', A.uid), { householdId: hid });
   await ok(b.commit());
 });
@@ -43,9 +42,11 @@ test('a stranger cannot read the board or take it over', async () => {
   await denied(getDoc(doc(D.db, 'users', A.uid)));
 });
 
-test('joining with a view code gives read-only access', async () => {
-  await denied(setDoc(doc(B.db, 'households', hid, 'members', B.uid), { role: 'edit', code: VIEW }));
-  await ok(setDoc(doc(B.db, 'households', hid, 'members', B.uid), { role: 'view', code: VIEW }));
+test('everyone joins with the code as view-only', async () => {
+  await denied(setDoc(doc(B.db, 'households', hid, 'members', B.uid), { role: 'edit', code: CODE }));
+  await denied(setDoc(doc(B.db, 'households', hid, 'members', B.uid), { role: 'view', code: 'WRONG1' }));
+  await ok(setDoc(doc(B.db, 'households', hid, 'members', B.uid), { role: 'view', code: CODE }));
+  await ok(setDoc(doc(C.db, 'households', hid, 'members', C.uid), { role: 'view', code: CODE }));
   await ok(getDoc(doc(B.db, 'households', hid)));
   await ok(getDocs(collection(B.db, 'households', hid, 'events')));
   await denied(setDoc(doc(B.db, 'households', hid, 'events', 'e1'), { cat: 'shab', date: '2026-12-11', host: 'A' }));
@@ -53,28 +54,37 @@ test('joining with a view code gives read-only access', async () => {
   await denied(updateDoc(doc(B.db, 'households', hid, 'members', B.uid), { role: 'edit' }));
 });
 
-test('joining with an edit code lets the partner edit, but not codes or people', async () => {
-  await ok(setDoc(doc(C.db, 'households', hid, 'members', C.uid), { role: 'edit', code: EDIT }));
+test('admin makes the partner an editor: edits, but no codes or people', async () => {
+  await ok(updateDoc(doc(A.db, 'households', hid, 'members', C.uid), { role: 'edit' }));
   await ok(setDoc(doc(C.db, 'households', hid, 'events', 'e1'), { cat: 'shab', date: '2026-12-11', host: 'A' }));
   await ok(updateDoc(doc(C.db, 'households', hid), { rules: { rh: 'A' } }));
-  await denied(updateDoc(doc(C.db, 'households', hid), { codeEdit: 'HACKED' }));
+  await denied(updateDoc(doc(C.db, 'households', hid), { code: 'HACKED' }));
+  await denied(updateDoc(doc(C.db, 'households', hid), { owner: C.uid }));
   await denied(updateDoc(doc(C.db, 'households', hid, 'members', B.uid), { role: 'edit' }));
   await denied(deleteDoc(doc(C.db, 'households', hid, 'members', B.uid)));
-  await denied(setDoc(doc(C.db, 'joinCodes', 'NEWONE'), { hid, role: 'edit' }));
+  await denied(setDoc(doc(C.db, 'joinCodes', 'NEWONE'), { hid }));
 });
 
-test('admin manages roles, codes and people', async () => {
-  await ok(updateDoc(doc(A.db, 'households', hid, 'members', B.uid), { role: 'edit' }));
-  await ok(setDoc(doc(B.db, 'households', hid, 'events', 'e2'), { cat: 'shab', date: '2026-12-18', host: 'B' }));
-  await denied(updateDoc(doc(A.db, 'households', hid, 'members', B.uid), { role: 'admin' }));
+test('a second admin manages people, but never the owner', async () => {
+  await ok(updateDoc(doc(A.db, 'households', hid, 'members', B.uid), { role: 'admin' }));
+  await ok(updateDoc(doc(B.db, 'households', hid, 'members', C.uid), { role: 'view' }));
+  await denied(updateDoc(doc(B.db, 'households', hid, 'members', A.uid), { role: 'view' }));
+  await denied(deleteDoc(doc(B.db, 'households', hid, 'members', A.uid)));
+  await denied(updateDoc(doc(A.db, 'households', hid, 'members', B.uid), { role: 'owner' }));
+  await ok(updateDoc(doc(A.db, 'households', hid, 'members', B.uid), { role: 'view' }));
+});
+
+test('admin rotates the code and removes people', async () => {
   const b = writeBatch(A.db);
-  b.delete(doc(A.db, 'joinCodes', VIEW));
-  b.set(doc(A.db, 'joinCodes', 'VIEW44'), { hid, role: 'view' });
-  b.update(doc(A.db, 'households', hid), { codeView: 'VIEW44' });
+  b.delete(doc(A.db, 'joinCodes', CODE));
+  b.set(doc(A.db, 'joinCodes', 'JOIN44'), { hid });
+  b.update(doc(A.db, 'households', hid), { code: 'JOIN44' });
   await ok(b.commit());
+  await denied(setDoc(doc(D.db, 'households', hid, 'members', D.uid), { role: 'view', code: CODE }));
   await ok(deleteDoc(doc(A.db, 'households', hid, 'members', C.uid)));
   await denied(getDocs(collection(C.db, 'households', hid, 'events')));
-  await denied(setDoc(doc(D.db, 'households', hid, 'members', D.uid), { role: 'view', code: VIEW }));
+  await ok(deleteDoc(doc(B.db, 'households', hid, 'members', B.uid)));
+  await denied(deleteDoc(doc(A.db, 'households', hid, 'members', A.uid)));
 });
 
 test('cleanup', async () => { for (const p of [A, B, C, D]) await deleteApp(p.app); });
