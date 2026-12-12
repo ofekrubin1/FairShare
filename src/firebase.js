@@ -48,9 +48,14 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 export async function login() {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  // Emulator-only test hook: automated UI tests set localStorage.fsTestUser to skip the Google popup.
-  // The whole branch is removed from production builds.
-  if (import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === '1' && localStorage.fsTestUser) {
+  // Test server only (emulators): a pretend Google account, no Google screen. Each device gets its own
+  // account the first time and keeps it, so the PC and the phone act as two family members.
+  // Automated UI tests set localStorage.fsTestUser themselves. The whole branch is removed from production builds.
+  if (import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === '1') {
+    if (!localStorage.fsTestUser) {
+      const n = Date.now().toString(36).slice(-4);
+      localStorage.fsTestUser = JSON.stringify({ email: `test.${n}@gmail.com`, name: `בודק ${n}` });
+    }
     const u = JSON.parse(localStorage.fsTestUser);
     return signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify({ sub: u.email, email: u.email, name: u.name, email_verified: true })));
   }
