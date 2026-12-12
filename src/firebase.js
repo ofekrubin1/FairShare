@@ -33,8 +33,10 @@ const db = configured
 if (auth) auth.languageCode = 'he';
 // Local development against `firebase emulators:start` (set VITE_USE_EMULATORS=1 in .env.local).
 if (configured && import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === '1') {
-  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-  connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  // Same host the page came from, so a phone on the LAN (http://<pc-ip>:5160) reaches the PC's emulators.
+  const host = location.hostname === 'localhost' ? '127.0.0.1' : location.hostname;
+  connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
+  connectFirestoreEmulator(db, host, 8080);
 }
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "emu": "firebase emulators:start --only auth,firestore --project demo-fairshare",
-    "test-server": "vite --mode emulator --port 5160 --strictPort",
+    "test-server": "vite --mode emulator --host --port 5160 --strictPort",
     "build": "vite build",
     "preview": "vite preview",
     "deploy": "npm run build && firebase deploy --only hosting,firestore:rules",
