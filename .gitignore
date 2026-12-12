@@ -8,5 +8,9 @@ dist/
 firebase-debug.*.log
 service-account*.json
 migration/
-FairShare.bundle
-FairShare-code.zip
+
+# Local notes for the AI assistant (not part of the app)
+CLAUDE.md
+docs/HANDOFF.md
+.claude/
+.playwright-mcp/
