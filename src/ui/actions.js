@@ -34,6 +34,7 @@ const OPEN = {
       .finally(() => { t.disabled = false; });
   },
   logout() { logout(); },
+  reload() { location.reload(); },
   /** A new board of the chosen kind, then the setup steps. */
   create(t, ev, kind) {
     t.disabled = true;

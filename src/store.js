@@ -1,6 +1,6 @@
 // App state: who is signed in, which board is open, and the screen's own choices.
 // The open board stays live through Firestore; every change calls the listeners (the screen re-renders).
-import { watchAuth, getUserBoards, getBoardInfo, rememberBoard, forgetBoard, subscribe, saveEvent, deleteEvent, saveConfig, saveEvents, deleteEvents } from './firebase.js';
+import { watchAuth, logout, getUserBoards, getBoardInfo, rememberBoard, forgetBoard, subscribe, saveEvent, deleteEvent, saveConfig, saveEvents, deleteEvents } from './firebase.js';
 import { KidsBoard } from './lib/board.js';
 import { boardFor, kindOf } from './lib/boards.js';
 import { normalizeEvent } from './lib/events.js';
@@ -60,6 +60,14 @@ class Store {
       this.authUser = u; this.me = u?.uid || null; this.stop();
       if (!u) { this.phase = 'out'; this.changed(); return; }
       this.phase = 'loading'; this.changed();
+      // A sign-in kept by the browser can be dead (the account was removed, or the test emulator restarted):
+      // nothing would ever load. Then start over from the sign-in screen.
+      try { await u.getIdToken(); }
+      catch (e) {
+        if (String(e?.code).startsWith('auth/') && e.code !== 'auth/network-request-failed') {
+          console.warn('sign-in expired', e.code); toast('צריך להתחבר מחדש'); logout(); return;
+        }
+      }
       let current = null;
       try { ({ current, boards: this.boards } = await getUserBoards(u.uid)); } catch (e) { console.error(e); this.boards = {}; }
       const ids = Object.keys(this.boards);
@@ -91,8 +99,11 @@ class Store {
 
   openBoard(hid) {
     this._unsub?.();
-    this.hid = hid; this.phase = 'loading';
+    this.hid = hid; this.phase = 'loading'; this.slow = false;
     this.board = boardFor(this.boards[hid]);
+    // Never just spin: if the board has not loaded after a while, say so and offer a way out.
+    clearTimeout(this._slowTimer);
+    this._slowTimer = setTimeout(() => { if (this.hid === hid && this.phase === 'loading') { this.slow = true; this.changed(); } }, 12000);
     this.changed();
     const got = { h: false, e: false, m: false };
     let remembered = false;

@@ -55,7 +55,13 @@ export function render() {
 
   if (s.phase === 'out' || s.phase === 'boot') return;
   const view = $('#view');
-  if (s.phase === 'loading') { view.innerHTML = '<p class="empty">טוען נתונים…</p>'; return; }
+  if (s.phase === 'loading') {
+    view.innerHTML = s.slow
+      ? '<div class="empty"><h3>הטעינה לוקחת יותר מהרגיל</h3><p>אולי אין חיבור לאינטרנט. אפשר לנסות שוב, או להתחבר מחדש.</p>' +
+        '<div class="btns" style="justify-content:center"><button class="btn" data-a="reload">לנסות שוב</button><button class="btn ghost" data-a="logout">התחברות מחדש</button></div></div>'
+      : '<p class="empty">טוען נתונים…</p>';
+    return;
+  }
   if (typing()) { waiting = true; return; }
   if (s.phase === 'onboard') { view.innerHTML = onboardHTML(); return; }
   if (s.phase === 'choose') { view.innerHTML = chooseHTML(); return; }
