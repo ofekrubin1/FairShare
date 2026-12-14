@@ -6,7 +6,7 @@ import { esc } from '../dom.js';
 import { eventRow } from './rows.js';
 
 /** The home screen fits a phone without scrolling much: the next holidays, a month of weekends. */
-export const WEEKENDS = 4, HOLIDAY_CARDS = 4;
+export const WEEKENDS = 4, HOLIDAY_CARDS = 3;
 
 const occData = o => 'data-k="' + o.k + '" data-n="' + o.n + '" data-d="' + o.date + '"';
 
@@ -23,7 +23,7 @@ export function nextHTML(next, card) {
 export function heroHead(o, i) {
   const h = HOLIDAY[o.k];
   const part = h.parts ? '<span class="part">' + nightLabel(o.k, o.n) + '</span>' : '';
-  return '<div class="hhead"><div><span class="kick">' + (i ? 'בהמשך' : 'החג הבא') + '</span><h2>' + h.n + part + '</h2><div class="when">' + (h.sub ? h.sub + ' · ' : '') + whenText(o.k, o.date) + '</div></div>' + countdownHTML(o) + '</div>';
+  return '<div class="hhead"><div><span class="kick">' + (['החג הבא', 'אחר כך', 'ואז'][i] || 'בהמשך') + '</span><h2>' + h.n + part + '</h2><div class="when">' + (h.sub ? h.sub + ' · ' : '') + whenText(o.k, o.date) + '</div></div>' + countdownHTML(o) + '</div>';
 }
 
 export function countdownHTML(o) {

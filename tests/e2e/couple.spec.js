@@ -80,7 +80,7 @@ test('the plan: confirm the next holiday in one tap, and undo', async ({ page })
 
   // the next holidays as compact cards to swipe, a dot each; the card in view stands out
   const cards = page.locator('#hero .heros > .hero');
-  await expect(cards).toHaveCount(4);
+  await expect(cards).toHaveCount(3);
   await expect(cards.first()).toHaveClass(/on/);
   await expect(cards.first().locator('.strip')).toHaveCount(0); // compact: the past years are in the table
   const dot = page.locator('#hero [data-a=hgo]').nth(2);
@@ -88,6 +88,8 @@ test('the plan: confirm the next holiday in one tap, and undo', async ({ page })
   await expect(dot).toHaveClass(/on/);
   await expect(cards.nth(2)).toHaveClass(/on/);
   await expect(cards.first()).not.toHaveClass(/on/);
+  await expect(cards.nth(1).locator('.kick')).toHaveText('אחר כך');
+  await expect(cards.nth(2).locator('.kick')).toHaveText('ואז');
   await page.locator('#hero [data-a=table]').click();
   await expect(page.locator('nav [aria-current=page]')).toHaveText('מה היה');
   await expect(page.locator('#view table .tag').first()).toBeVisible();
@@ -116,7 +118,7 @@ test('four weekends, one tap each (again to clear), and this year\'s balance', a
   await expect(later).toHaveAttribute('aria-pressed', 'true');
 
   // the coming holidays are the cards at the top now, not a list
-  await expect(page.locator('#hero .heros > .hero')).toHaveCount(4);
+  await expect(page.locator('#hero .heros > .hero')).toHaveCount(3);
   await expect(page.locator('#view .row[data-a=occ]')).toHaveCount(0);
 });
 

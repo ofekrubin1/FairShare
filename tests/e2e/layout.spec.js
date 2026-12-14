@@ -35,3 +35,27 @@ for (const kind of ['kids', 'parents']) {
     await expectNoSideScroll(page);
   });
 }
+
+test('a long press on the + moves it; it stays there, and a tap still adds', async ({ page }) => {
+  await newBoard(page, 'kids', 'נועה');
+  await page.locator('[data-a=setupdone]').click();
+  const fab = page.locator('#fab');
+  const a = await fab.boundingBox();
+  await page.mouse.move(a.x + 30, a.y + 30);
+  await page.mouse.down();
+  await expect(fab).toHaveClass(/lifted/);
+  await page.mouse.move(a.x + 130, a.y + 30 - 200, { steps: 8 });
+  await page.mouse.up();
+  await expect(fab).not.toHaveClass(/lifted/);
+  await expect(page.locator('.sheet')).toHaveCount(0); // the move is not a tap
+  await page.waitForTimeout(300); // it settles back to its size
+  const b = await fab.boundingBox();
+  expect(Math.abs(b.x - a.x - 100)).toBeLessThan(4);
+  expect(Math.abs(b.y - a.y + 200)).toBeLessThan(4);
+  await page.reload();
+  await expect(fab).toBeVisible();
+  const c = await fab.boundingBox();
+  expect(Math.abs(c.y - b.y)).toBeLessThan(4);
+  await fab.click();
+  await expect(page.locator('.sheet')).toBeVisible();
+});

@@ -8,12 +8,14 @@ import { store } from './store.js';
 import { $ } from './ui/dom.js';
 import { render } from './ui/render.js';
 import { listen } from './ui/actions.js';
+import { initFab } from './ui/fab.js';
 import { drawLanding } from './ui/landing.js';
 
 if (!configured) $('#lerr').textContent = 'האפליקציה עוד לא מחוברת ל־Firebase. ההוראות נמצאות בקובץ README.';
 drawLanding();
 store.onChange(render);
 listen();
+initFab($('#fab'));
 store.start();
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch(() => {});

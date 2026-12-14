@@ -28,7 +28,8 @@ addEventListener('focusout', () => setTimeout(catchUp, 0), true);
 function markCard(cards) {
   const first = cards.children[0];
   if (!first) return;
-  const i = Math.round(Math.abs(cards.scrollLeft) / (first.offsetWidth + 10));
+  const x = Math.abs(cards.scrollLeft), end = cards.scrollWidth - cards.clientWidth - 2;
+  const i = x >= end ? cards.children.length - 1 : Math.round(x / (first.offsetWidth + 10)); // the last card cannot scroll to the start
   [...cards.children].forEach((c, j) => c.classList.toggle('on', j === i));
   cards.parentElement.querySelectorAll('.hdots button').forEach((d, j) => d.classList.toggle('on', j === i));
 }

@@ -35,15 +35,26 @@ const OPEN = {
       .finally(() => { t.disabled = false; });
   },
   logout() { closeSheet(); logout(); },
-  /** The profile menu: who is signed in, which board is open, switching boards and signing out. */
+  /** The profile menu: who is signed in, the boards (the open one marked, a tap on another switches to it),
+      opening or joining one more board, and signing out. Switching boards happens only here. */
   menu() {
-    const u = store.authUser || {}, b = store.board, open = store.phase === 'ready';
+    const u = store.authUser || {}, b = store.board, ids = Object.keys(store.boards);
+    const inBoard = !store.gated && store.hid;
+    const row = hid => {
+      const on = inBoard && hid === store.hid, kind = store.boards[hid];
+      const title = on && store.phase === 'ready' ? b.label : store.boardInfo[hid]?.title || (on ? b.label : 'טוען…');
+      return '<button class="mbd' + (on ? ' on' : '') + '" role="menuitemradio" aria-checked="' + Boolean(on) + '" data-a="' + (on ? 'close' : 'pick') + '" data-v="' + esc(hid) + '">' +
+        '<span class="hico" aria-hidden="true">' + (HATS[kind] || HATS.kids).icon + '</span><span class="mbt"><b>' + esc(title) + '</b><span>' +
+        (on ? 'ההרשאה שלך: ' + esc(ROLES[store.role] || '…') : 'מעבר ללוח הזה') + '</span></span>' + (on ? '<span class="ck" aria-hidden="true">✓</span>' : '') + '</button>';
+    };
     $('#ovl').innerHTML = '<div class="ov mov" data-a="close"><div class="menu" role="menu" aria-label="הפרופיל שלי">' +
       '<div class="mhead"><span class="av">' + AVATAR + '</span><span class="nm">' + esc(u.displayName || '') + '<span>' + esc(u.email || '') + '</span></span></div>' +
-      (open ? '<div class="mboard"><span>' + HATS[b.kind].board + '</span><b>' + esc(b.label) + '</b><span>ההרשאה שלך: ' + esc(ROLES[store.role] || '') + '</span></div>' : '') +
-      (store.hasManyBoards && store.phase !== 'choose' ? '<button class="mi" role="menuitem" data-a="hats">מעבר ללוח אחר</button>' : '') +
+      (ids.length ? '<div class="mlab">' + (ids.length > 1 ? 'הלוחות שלך' : 'הלוח שלך') + '</div>' + ids.map(row).join('') : '') +
+      (store.phase !== 'onboard' ? '<button class="mi madd" role="menuitem" data-a="addboard">+ לוח נוסף</button>' : '') +
       '<button class="mi dz" role="menuitem" data-a="logout">התנתקות</button></div></div>';
-    $('#ovl .mi')?.focus();
+    $('#ovl .menu button')?.focus();
+    // The other boards' names come from their own documents: fetch them once, then show them.
+    if (ids.some(hid => !store.boardInfo[hid] && hid !== store.hid)) store.loadBoardInfo().then(() => { if ($('#ovl .menu')) OPEN.menu(); });
   },
   reload() { location.reload(); },
   /** A new board of the chosen kind, then the setup steps. */
@@ -59,8 +70,8 @@ const OPEN = {
       })
       .catch(err => { t.disabled = false; store.failWrite(err); });
   },
-  pick(t, ev, hid) { store.pickBoard(hid); },
-  hats() { closeForm(); store.choose(); },
+  pick(t, ev, hid) { closeForm(); store.leaveSetup(); store.pickBoard(hid); },
+  addboard() { closeForm(); store.addBoard(); },
   back() { store.back(); },
 };
 
@@ -73,7 +84,10 @@ const VIEW = {
   fwed(t, ev, v) { store.filters.wed = v; store.saveUI(); store.changed(); },
   ffam(t, ev, v) { store.filters.fam = v; store.shabbatMonths = 1; store.saveUI(); store.changed(); },
   /** The dots under the holiday cards: show that card. */
-  hgo(t, ev, v) { $('#hero .heros')?.children[+v]?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' }); },
+  hgo(t, ev, v) {
+    const card = $('#hero .heros')?.children[+v];
+    card?.scrollIntoView({ behavior: 'smooth', inline: card.nextElementSibling ? 'start' : 'end', block: 'nearest' });
+  },
   weds() { goTo('log', { view: 'list', cat: 'wed', wed: 'up' }); },
   events() { goTo('log', { view: 'list', cat: 'all' }); },
   table() { goTo('log', { view: 'table' }); },

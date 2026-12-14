@@ -25,7 +25,7 @@ test('the profile menu: who is signed in, which board, and signing out', async (
   await menu(page);
   await expect(page.locator('.menu .mhead')).toContainText('מיכל');
   await expect(page.locator('.menu .mhead')).toContainText('@');
-  await expect(page.locator('.menu .mboard')).toContainText('ההרשאה שלך: מנהל');
+  await expect(page.locator('.menu .mbd.on')).toContainText('ההרשאה שלך: מנהל');
   await page.locator('.menu [data-a=logout]').click();
   await expect(page.locator('body')).toHaveClass(/out/);
   await expect(page.locator('.menu')).toHaveCount(0);

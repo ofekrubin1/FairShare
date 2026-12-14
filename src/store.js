@@ -52,7 +52,6 @@ class Store {
   get canEdit() { return this.role === 'admin' || this.role === 'edit'; }
   /** No board open on purpose (starting out, or choosing between boards): only the start-screen buttons work. */
   get gated() { return this.phase === 'onboard' || this.phase === 'choose'; }
-  get hasManyBoards() { return Object.keys(this.boards).length > 1; }
 
   /* ---------- sign-in and the open board ---------- */
   start() {
@@ -72,8 +71,8 @@ class Store {
       try { ({ current, boards: this.boards } = await getUserBoards(u.uid)); } catch (e) { console.error(e); this.boards = {}; }
       const ids = Object.keys(this.boards);
       if (!ids.length) { this.phase = 'onboard'; this.changed(); return; }
+      // On several boards: open the one used last. Switching is only from the profile menu.
       let picked = null; try { picked = sessionStorage.getItem(HAT_KEY); } catch { /* private mode */ }
-      if (ids.length > 1 && !this.boards[picked]) { this.choose(); return; }
       this.openBoard(this.boards[picked] ? picked : this.boards[current] ? current : ids[0]);
     });
   }
@@ -82,17 +81,22 @@ class Store {
   async choose() {
     this.returnTo = this.hid; this.leaveSetup();
     this.stop(); this.phase = 'choose'; this.changed();
-    await Promise.all(Object.keys(this.boards).map(async hid => {
+    await this.loadBoardInfo();
+    if (this.phase === 'choose') this.changed();
+  }
+  /** The names of the person's other boards, for choosing between them. */
+  async loadBoardInfo() {
+    await Promise.all(Object.keys(this.boards).filter(hid => !this.boardInfo[hid]).map(async hid => {
       try { const d = await getBoardInfo(hid); if (d) this.boardInfo[hid] = { kind: kindOf(d), title: boardFor(kindOf(d), d).label }; }
       catch { /* no longer a member: forgotten when opened */ }
     }));
-    if (this.phase === 'choose') this.changed();
   }
   pickBoard(hid) {
     try { sessionStorage.setItem(HAT_KEY, hid); } catch { /* private mode */ }
     this.returnTo = null; this.openBoard(hid);
   }
   /** Start screen for opening or joining one more board, with a way back. */
+  addBoard() { this.returnTo = this.hid || this.returnTo; this.leaveSetup(); this.stop(); this.phase = 'onboard'; this.changed(); }
   leaveSetup() { this.setup = null; if (this.tab === 'setup') this.tab = 'home'; }
   back() { if (this.returnTo) this.pickBoard(this.returnTo); else if (Object.keys(this.boards).length) this.choose(); }
 

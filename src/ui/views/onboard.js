@@ -4,8 +4,8 @@ import { esc } from '../dom.js';
 
 /** The two ways to use the app. */
 export const HATS = {
-  kids: { name: 'אנחנו זוג', board: 'לוח של זוג', short: 'זוג', icon: '⇄', text: 'החגים והשבתות מתחלקים בין המשפחה שלי לשל בן/בת הזוג. זוכרים איפה הייתם ומי הבא בתור.' },
-  parents: { name: 'אנחנו ההורים', board: 'לוח של הורים מארחים', short: 'הורים', icon: '⌂', text: 'הילדים הנשואים מגיעים אלינו לחגים ולשבתות. זוכרים מי היה אצלנו ומי צפוי להגיע.' },
+  kids: { name: 'אנחנו זוג', board: 'הלוח של הזוג', short: 'זוג', icon: '⇄', text: 'החגים והשבתות מתחלקים בין המשפחה שלי לשל בן/בת הזוג. זוכרים איפה הייתם ומי הבא בתור.' },
+  parents: { name: 'אנחנו ההורים', board: 'הלוח של ההורים', short: 'הורים', icon: '⌂', text: 'הילדים הנשואים מגיעים אלינו לחגים ולשבתות. זוכרים מי היה אצלנו ומי צפוי להגיע.' },
 };
 
 const hatCard = (kind, action, extra = '') =>
@@ -14,11 +14,13 @@ const hatCard = (kind, action, extra = '') =>
 
 export function onboardHTML() {
   const first = (store.authUser?.displayName || '').split(' ')[0];
+  const adding = Boolean(store.returnTo) || Object.keys(store.boards).length > 0;
   return '<div class="card pad" style="margin-top:30px">' +
-    '<h3 style="font-size:26px">' + (first ? 'שלום ' + esc(first) + '!' : 'ברוכים הבאים!') + '</h3><p>מה מתאר אתכם?</p>' +
+    (adding ? '<h3 style="font-size:26px">לוח נוסף</h3><p>פותחים לוח חדש, או מצטרפים ללוח של בן משפחה עם קוד. עוברים בין הלוחות מהתפריט של הפרופיל.</p>'
+      : '<h3 style="font-size:26px">' + (first ? 'שלום ' + esc(first) + '!' : 'ברוכים הבאים!') + '</h3><p>מה מתאר אתכם?</p>') +
     '<div class="hats">' + hatCard('kids', 'create') + hatCard('parents', 'create') + '</div>' +
     joinFormHTML() +
-    '<div class="btns" style="margin-top:8px"><button class="link" data-a="logout">התנתקות</button></div></div>';
+    '<div class="btns" style="margin-top:8px">' + (adding ? '<button class="link" data-a="back">חזרה ללוח</button>' : '<button class="link" data-a="logout">התנתקות</button>') + '</div></div>';
 }
 
 export function joinFormHTML() {
