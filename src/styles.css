@@ -33,8 +33,10 @@ section{margin-top:22px}
 .swr{position:relative;overflow:hidden;margin:0 -14px;border-bottom:1px solid var(--line)}
 .swr:last-child{border-bottom:0}
 .swr>.row{position:relative;z-index:1;background:var(--card);border-bottom:0;touch-action:pan-y;transition:transform .22s ease-out;padding-inline:14px}
-.swdel{position:absolute;top:0;bottom:0;left:0;width:88px;border:0;background:#d32f2f;color:#fff;font-size:13px;font-weight:500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
-.swdel svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.swdel{position:absolute;top:50%;left:14px;width:38px;height:38px;margin-top:-19px;border:0;border-radius:50%;background:light-dark(#fdecec,#4a2226);color:#d32f2f;display:grid;place-items:center;box-shadow:inset 0 0 0 1px light-dark(#f6cfcf,#6b2d33)}
+.swdel:active{background:#d32f2f;color:#fff}
+.swdel svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.swr{background:var(--card)}
 .row .t{flex:1;display:flex;flex-direction:column;gap:2px}
 .row .t b{font-weight:500;font-size:17px}
 .row .t span{font-size:14px;color:var(--mut)}
@@ -76,29 +78,26 @@ input.in,select.in{width:100%;font-size:16px;padding:10px 12px;min-height:46px;b
 .btns{display:flex;flex-wrap:wrap;gap:10px}
 .note{font-size:14px;color:var(--mut);margin:10px 0 0}
 .ov{position:fixed;inset:0;background:rgba(20,10,14,.45);z-index:10;display:flex;align-items:flex-end;justify-content:center}
-.sheet{background:var(--bg);width:100%;max-width:640px;max-height:92%;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:calc(100% - 8px - env(safe-area-inset-top,0px));overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))}
 .sheet h2{font-size:26px}
 /* ---------- the add / edit sheet: compact, so it fits one phone screen; nothing scrolls sideways ---------- */
 .ov{overflow:hidden;overscroll-behavior:contain}
 .sheet{overflow-x:hidden;overscroll-behavior:contain}
-#frm{padding-top:12px}
-#frm>div:first-child h2{font-size:22px}
-#frm>div:first-child .btn{min-height:38px;padding:6px 12px}
-#frm .chips.row1{margin-top:10px}
-#frm label.f{margin:12px 0 5px;font-size:13.5px}
-#frm input.in{min-height:42px;padding:8px 12px}
-#frm .chip{min-height:36px;padding:6px 12px}
-#frm .chips{gap:6px}
-#frm .note{margin-top:8px}
-#frm .acts{margin-top:16px}
+#frm{padding-top:16px}
+#frm>div:first-child h2{font-size:24px}
+#frm .chips.row1{margin-top:14px}
+#frm label.f{margin:15px 0 7px;font-size:14px}
+#frm input.in{min-height:46px}
+#frm .note{margin-top:10px}
+#frm .acts{margin-top:22px}
 /* iOS draws a date field wider than its box unless told otherwise */
 #frm input[type=date]{display:block;min-width:0;max-width:100%;-webkit-appearance:none;appearance:none;text-align:start}
 #frm input[type=date]::-webkit-date-and-time-value{text-align:start}
-.frow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.frow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .frow>div{min-width:0}
-.frow.wst{grid-template-columns:minmax(0,1fr) 92px}
-.chips.stat{flex-wrap:nowrap;gap:4px}
-#frm .chips.stat .chip{flex:1 1 auto;min-width:0;padding:6px 4px;font-size:13px;text-align:center}
+.fgift{max-width:calc(50% - 6px)}
+.chips.stat{flex-wrap:nowrap;gap:8px}
+#frm .chips.stat .chip{flex:1 1 0;min-width:0;text-align:center}
 .acts{display:flex;gap:10px;margin-top:22px}
 .acts .btn{flex:1}
 #toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:20;display:none;gap:14px;align-items:center;max-width:calc(100% - 32px);box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:15px;width:max-content;line-height:1.4}

@@ -1,6 +1,6 @@
 // Upcoming events: slide a row to the right and a delete button shows behind it (rows.js swipeRow).
 // A tap on the row still opens it; a tap on an open row closes it again.
-const OPEN = 88, START = 8, SNAP = 44;
+const OPEN = 64, START = 8, SNAP = 32;
 
 export function initSwipe() {
   let s = null, swallow = false;

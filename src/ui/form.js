@@ -88,9 +88,8 @@ function draw() {
   }
   if (wed) {
     const gift = '<div class="fgift"><label class="f" for="f-gift">מתנה ₪</label><input class="in" id="f-gift" inputmode="numeric" placeholder="לא חובה" value="' + esc(F.gift) + '"></div>';
-    h += F.date > TODAY
-      ? '<div class="frow wst"><div><label class="f">סטטוס</label><div class="chips stat">' + WEDDING_STATUS.map(([v, n]) => chip('fst', v, F.status || 'invited', n)).join('') + '</div></div>' + gift + '</div>'
-      : gift;
+    // Whether we are coming: always asked (a new wedding starts on today's date, and it was hidden until a later date was picked).
+    h += '<label class="f">מגיעים?</label><div class="chips stat">' + WEDDING_STATUS.map(([v, n]) => chip('fst', v, F.status || 'invited', n)).join('') + '</div>' + gift;
   }
   h += '<div class="acts">' + (F.id ? '<button type="button" class="btn danger" data-a="del">מחיקה</button>' : '') + '<button class="btn" type="submit">שמירה</button></div></form></div>';
   const y = $('.sheet')?.scrollTop || 0;
