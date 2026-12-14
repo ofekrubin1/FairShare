@@ -32,3 +32,6 @@ export const scrollTop = () => { $('#scr').scrollTop = 0; };
 
 export function showSheet(html) { $('#ovl').innerHTML = '<div class="ov" data-a="close">' + html + '</div>'; }
 export function closeSheet() { $('#ovl').innerHTML = ''; }
+
+/** Sample data is for trying things out on the test server, never on the real site. */
+export const SAMPLE_DATA = import.meta.env.DEV;

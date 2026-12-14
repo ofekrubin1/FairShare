@@ -2,7 +2,7 @@
 import { TODAY, byDate, dayMonth, daysBetween, fmtShort, nextFridays, yearOf } from '../../lib/dates.js';
 import { HOLIDAY, gatheringDate, nightLabel, whenText } from '../../lib/holidays.js';
 import { store } from '../../store.js';
-import { esc } from '../dom.js';
+import { SAMPLE_DATA, esc } from '../dom.js';
 import { eventRow } from './rows.js';
 
 /** The home screen fits a phone without scrolling much: the next holidays, a month of weekends. */
@@ -106,7 +106,7 @@ export function fillTipHTML() {
   // One slim row: an icon, a short line (and sample data while nothing is logged), a small button, ✕.
   return '<section class="edit-only"><div class="tip"><span class="tipi" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></span>' +
     '<span class="tipt"><b>' + (parents ? 'מי הגיע אליכם בחגים האחרונים?' : 'איפה הייתם בחגים האחרונים?') + '</b>' +
-    (empty ? '<span>או <button class="link" data-a="demo">לטעון נתוני דוגמה</button></span>' : '<span>כדי שהסבב יידע של מי התור</span>') + '</span>' +
+    (empty && SAMPLE_DATA ? '<span>או <button class="link" data-a="demo">לטעון נתוני דוגמה</button></span>' : '<span>כדי שהסבב יידע של מי התור</span>') + '</span>' +
     '<button class="btn sm" data-a="setup" data-v="2">למילוי</button>' +
     '<button class="tipx" data-a="nofill" aria-label="לא להציג את זה יותר">✕</button></div></section>';
 }

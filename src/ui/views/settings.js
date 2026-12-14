@@ -4,7 +4,7 @@ import { ORDINALS, holidayName, rotationRows } from '../../lib/holidays.js';
 import { COLORS } from '../../lib/board.js';
 import { PARENT_RULES } from '../../lib/parents-board.js';
 import { store } from '../../store.js';
-import { esc } from '../dom.js';
+import { SAMPLE_DATA, esc } from '../dom.js';
 
 export const ROLES = { admin: 'מנהל', edit: 'עריכה', view: 'צפייה בלבד' };
 const KIDS_RULES = [['alt', 'מתחלף כל שנה'], ['A', 'תמיד אצל א׳'], ['B', 'תמיד אצל ב׳'], ['none', 'לא בסבב']];
@@ -75,7 +75,7 @@ export function sharingHTML() {
 export function dataLinksHTML() {
   const links = [
     '<button class="link" data-a="setup" data-v="2">השלמת היסטוריה</button>',
-    store.board.list.length ? '' : '<button class="link" data-a="demo">טעינת נתוני דוגמה</button>',
+    store.board.list.length || !SAMPLE_DATA ? '' : '<button class="link" data-a="demo">טעינת נתוני דוגמה</button>',
     store.isAdmin && store.board.kind === 'kids' ? '<label class="link" tabindex="0">ייבוא מהגרסה הקודמת<input type="file" id="imp" accept=".json,application/json" hidden></label>' : '',
     store.isAdmin ? '<button class="link dz" data-a="wipe">מחיקת כל הנתונים</button>' : '',
   ].filter(Boolean);
