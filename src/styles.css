@@ -278,29 +278,29 @@ td .tag.p.out{background:transparent;border-color:var(--line)}
 .kq .chip.sm span{overflow:hidden;text-overflow:ellipsis}
 .row.sm .kdots{flex:none}
 
-/* ---------- nav: a floating pill of tabs (icon + name), and the add button on its own beside it ---------- */
-nav{flex:none;background:var(--bg);padding:6px 0 calc(8px + env(safe-area-inset-bottom,0px))}
-nav .navw{display:flex;align-items:center;gap:10px}
-nav .tabs{flex:1;display:flex;gap:4px;padding:5px;border-radius:99px;background:var(--card);border:1px solid var(--line);box-shadow:0 10px 26px -12px rgba(60,20,35,.3)}
-nav .tabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:52px;border-radius:99px;border:0;background:none;color:var(--mut);font-size:12.5px;font-weight:500;transition:background .2s,color .2s}
-nav .tabs svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* ---------- nav: a bar across the bottom (icon + name, the current tab marked), the + floating above it ---------- */
+nav{flex:none;background:var(--card);border-top:1px solid var(--line);padding:4px 0 calc(4px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 22px -16px rgba(60,20,35,.4)}
+nav .tabs{display:flex}
+nav .tabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:60px;border:0;background:none;color:var(--mut);font-size:12.5px;font-weight:500}
+nav .tabs svg{width:60px;height:32px;padding:4px 18px;border-radius:99px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:background .2s}
 nav .tabs svg .fill{fill:currentColor;stroke:none}
-nav .tabs button[aria-current=page]{background:color-mix(in srgb,var(--acc) 12%,var(--card));color:var(--acc);font-weight:600}
-nav .tabs button[aria-current=page] svg{stroke-width:2.2}
-.fab{flex:none;width:62px;height:62px;border-radius:50%;border:0;background:var(--acc);color:#fff;display:grid;place-items:center;box-shadow:0 10px 22px -8px color-mix(in srgb,var(--acc) 70%,transparent)}
+nav .tabs button[aria-current=page]{color:var(--acc);font-weight:600}
+nav .tabs button[aria-current=page] svg{background:color-mix(in srgb,var(--acc) 14%,var(--card));stroke-width:2.1}
+.fab{position:fixed;z-index:6;left:max(16px,calc(50% - 304px));bottom:calc(84px + env(safe-area-inset-bottom,0px));width:60px;height:60px;border-radius:50%;border:0;background:var(--acc);color:#fff;display:grid;place-items:center;box-shadow:0 10px 24px -8px color-mix(in srgb,var(--acc) 75%,transparent),0 2px 6px rgba(0,0,0,.15)}
 .fab svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
-main{padding-bottom:28px}
+main{padding-bottom:96px}
 /* setting up a new board: no tabs until it is done, so nothing leads out of the steps */
 body[data-tab=setup] nav{display:none}
 
 /* ---------- profile: an avatar at the top that opens a small menu ---------- */
-.avbtn{width:38px;height:38px;flex:none;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--acc) 28%,var(--line));background:color-mix(in srgb,var(--acc) 12%,var(--card));color:var(--acc);font-weight:700;font-size:16px;display:grid;place-items:center;padding:0}
+.avbtn{width:40px;height:40px;flex:none;border-radius:50%;border:2px solid var(--card);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--acc) 30%,var(--line)),0 4px 10px -4px rgba(60,20,35,.35);background:none;padding:0;overflow:hidden}
+.avbtn svg,.mhead .av svg{display:block;width:100%;height:100%}
 .avbtn[hidden]{display:none}
 .ov.mov{display:block;background:rgba(20,10,14,.18)}
 .menu{position:absolute;top:calc(env(safe-area-inset-top,0px) + 58px);left:max(12px,calc(50% - 308px));width:min(300px,calc(100% - 24px));background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 44px -14px rgba(40,10,20,.4);padding:6px 8px 8px}
 @media (prefers-reduced-motion:no-preference){.menu{animation:pop-in .16s ease-out}@keyframes pop-in{from{opacity:0;transform:translateY(-6px)}}}
 .mhead{display:flex;gap:12px;align-items:center;padding:10px 6px 12px;border-bottom:1px solid var(--line)}
-.mhead .av{width:40px;height:40px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;background:color-mix(in srgb,var(--acc) 12%,var(--card));color:var(--acc)}
+.mhead .av{width:44px;height:44px;border-radius:50%;flex:none;overflow:hidden}
 .mhead .nm{font-weight:600;line-height:1.3;min-width:0}
 .mhead .nm span{display:block;font-size:13px;color:var(--mut);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mboard{display:flex;flex-direction:column;gap:1px;padding:10px 6px;font-size:13px;color:var(--mut);border-bottom:1px solid var(--line)}
@@ -309,32 +309,36 @@ body[data-tab=setup] nav{display:none}
 .mi:hover,.mi:focus-visible{background:var(--soft)}
 .mi.dz{color:#c62828}
 
-/* ---------- home: the next holidays as cards to swipe ---------- */
-.heros{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:12px -16px 0;padding:0 16px 16px;scroll-padding-inline:16px;scrollbar-width:none;overscroll-behavior-x:contain}
-.heros::-webkit-scrollbar{display:none}
-.heros>.hero{flex:0 0 calc(100% - 34px);margin-top:0;scroll-snap-align:start;scroll-snap-stop:always}
-.hnav{display:flex;align-items:center;justify-content:space-between;margin-top:-6px}
-.hdots{display:flex;align-items:center}
-.hdots button{width:20px;height:20px;border:6px solid transparent;border-radius:99px;background:var(--line);background-clip:padding-box;padding:0;transition:width .2s,background-color .2s}
-.hdots button.on{width:32px;background-color:var(--acc)}
-.hnav .link{font-size:14px}
+/* ---------- home: the next holidays as small tiles, and the big card of the one picked ---------- */
+.nexthd{display:flex;align-items:center;justify-content:space-between;margin-top:10px}
+.nexthd span{font-size:14px;font-weight:600;color:var(--mut)}
+.nexthd .link{font-size:14px;min-height:34px}
+.nexts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:2px}
+.nx{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:8px 7px 9px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);text-align:start;min-width:0;transition:border-color .2s,background .2s}
+.nx b{font-size:14px;letter-spacing:-.2px;font-weight:600;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx span{font-size:11.5px;color:var(--mut);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx em{display:flex;align-items:center;gap:5px;margin-top:4px;max-width:100%;font-style:normal;font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden}
+.nx em i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--c)}
+.nx em i.p{background:transparent;border:1.5px dashed var(--c)}
+.nx[aria-selected=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,var(--card));box-shadow:0 6px 16px -10px var(--c)}
+.nexts+.hero{margin-top:10px}
 .hero h2 .part{display:inline-block;vertical-align:middle;margin-inline-start:10px;font:500 14px/1 Rubik,sans-serif;padding:6px 11px;border-radius:99px;background:color-mix(in srgb,var(--c) 14%,var(--card));border:1px solid color-mix(in srgb,var(--c) 35%,transparent);color:var(--ink);white-space:nowrap}
 
 /* ---------- history: filter by family ---------- */
 .ffam{display:flex;gap:6px;overflow-x:auto;margin-top:12px;padding-bottom:2px;scrollbar-width:none}
 .ffam::-webkit-scrollbar{display:none}
 .ffam .chip{flex:none;min-height:34px;padding:5px 12px;font-size:14px}
-/* the cards are compact, so the weekends show on the first screen too */
-.heros>.hero{padding:14px 16px}
-.heros .hero h2{font-size:clamp(28px,7.6vw,36px);margin:6px 0 0}
-.heros .hero .cd{min-width:60px;padding:6px 8px}
-.heros .hero .cd b{font-size:22px}
-.heros .hbox{margin-top:10px;padding:10px 12px}
-.heros .hero>.hlab{margin-top:10px}
-.heros .strip{margin-top:6px}
-.heros .hbtns{flex-wrap:nowrap;margin-top:12px}
-.heros .hbtns .btn{flex:1 1 auto;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.heros .hbtns .btn.ghost{flex:0 0 auto}
+/* the big card is compact, so the weekends show on the first screen too */
+#hero .hero{padding:14px 16px}
+#hero .hero h2{font-size:clamp(28px,7.6vw,36px);margin:6px 0 0}
+#hero .hero .cd{min-width:60px;padding:6px 8px}
+#hero .hero .cd b{font-size:22px}
+#hero .hbox{margin-top:10px;padding:10px 12px}
+#hero .hero>.hlab{margin-top:10px}
+#hero .strip{margin-top:6px}
+#hero .hbtns{flex-wrap:nowrap;margin-top:12px}
+#hero .hbtns .btn{flex:1 1 auto;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#hero .hbtns .btn.ghost{flex:0 0 auto}
 /* settings: each family is one row (colour, name, remove) with even spacing, not a box inside a box */
 .famrow{gap:12px;padding:6px 0;min-height:58px;border-bottom:1px solid var(--line)}
 .card>.famrow:last-child,.famrow:has(+.addrow),.famrow:has(+.swpop+.addrow){border-bottom:0}

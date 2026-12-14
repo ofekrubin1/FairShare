@@ -21,6 +21,7 @@ class Store {
     this.boards = {};       // the person's boards: { hid: kind }
     this.boardInfo = {};    // for choosing: { hid: { kind, title } }
     this.returnTo = null;   // opening another board from inside one: where "back" goes
+    this.nextPick = 0;      // home: which of the next holidays is shown big
     this.ready = false;
     this.stale = false; // lost the connection to Firestore
     this.board = new KidsBoard();
@@ -93,7 +94,6 @@ class Store {
     this.returnTo = null; this.openBoard(hid);
   }
   /** Start screen for opening or joining one more board, with a way back. */
-  addBoard() { this.returnTo = this.hid || this.returnTo; this.leaveSetup(); this.stop(); this.phase = 'onboard'; this.changed(); }
   leaveSetup() { this.setup = null; if (this.tab === 'setup') this.tab = 'home'; }
   back() { if (this.returnTo) this.pickBoard(this.returnTo); else if (Object.keys(this.boards).length) this.choose(); }
 

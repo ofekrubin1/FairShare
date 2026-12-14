@@ -78,13 +78,16 @@ test('the plan: confirm the next holiday in one tap, and undo', async ({ page })
   await page.locator('#frm button[type=submit]').click();
   await expect(hero.locator('.host')).toHaveText('בבית');
 
-  // the next holidays as cards to swipe: a dot each, and the evening of a holiday with several
-  await expect(page.locator('#hero .heros > .hero')).toHaveCount(4);
-  await expect(page.locator('#hero .heros .part').first()).toBeVisible();
-  const dot = page.locator('#hero [data-a=hgo]').nth(2);
-  await dot.click();
-  await expect(dot).toHaveClass(/on/);
-  await expect(page.locator('#hero [data-a=hgo]').first()).not.toHaveClass(/on/);
+  // the next holidays as small tiles; tapping one shows its card
+  const tiles = page.locator('#hero .nx');
+  await expect(tiles).toHaveCount(4);
+  await expect(page.locator('#hero .hero')).toHaveCount(1);
+  await expect(tiles.first()).toHaveAttribute('aria-selected', 'true');
+  const name = await tiles.nth(2).locator('b').innerText();
+  await tiles.nth(2).click();
+  await expect(tiles.nth(2)).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#hero .hero h2')).toContainText(name);
+  await expect(page.locator('#hero .hero .kick')).toHaveText('בהמשך');
   await page.locator('#hero [data-a=table]').click();
   await expect(page.locator('nav [aria-current=page]')).toHaveText('מה היה');
   await expect(page.locator('#view table .tag').first()).toBeVisible();
@@ -112,8 +115,8 @@ test('four weekends, one tap each (again to clear), and this year\'s balance', a
   await later.click();
   await expect(later).toHaveAttribute('aria-pressed', 'true');
 
-  // the coming holidays are the cards at the top now, not a list
-  await expect(page.locator('#hero .heros > .hero')).toHaveCount(4);
+  // the coming holidays are the tiles at the top now, not a list
+  await expect(page.locator('#hero .nx')).toHaveCount(4);
   await expect(page.locator('#view .row[data-a=occ]')).toHaveCount(0);
 });
 

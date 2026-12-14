@@ -14,13 +14,11 @@ const hatCard = (kind, action, extra = '') =>
 
 export function onboardHTML() {
   const first = (store.authUser?.displayName || '').split(' ')[0];
-  const adding = Boolean(store.returnTo) || Object.keys(store.boards).length > 0;
   return '<div class="card pad" style="margin-top:30px">' +
-    (adding ? '<h3 style="font-size:26px">לוח נוסף</h3><p>פותחים לוח חדש, או מצטרפים ללוח של בן משפחה עם קוד.</p>'
-      : '<h3 style="font-size:26px">' + (first ? 'שלום ' + esc(first) + '!' : 'ברוכים הבאים!') + '</h3><p>מה מתאר אתכם?</p>') +
+    '<h3 style="font-size:26px">' + (first ? 'שלום ' + esc(first) + '!' : 'ברוכים הבאים!') + '</h3><p>מה מתאר אתכם?</p>' +
     '<div class="hats">' + hatCard('kids', 'create') + hatCard('parents', 'create') + '</div>' +
     joinFormHTML() +
-    '<div class="btns" style="margin-top:8px">' + (adding ? '<button class="link" data-a="back">חזרה ללוח</button>' : '<button class="link" data-a="logout">התנתקות</button>') + '</div></div>';
+    '<div class="btns" style="margin-top:8px"><button class="link" data-a="logout">התנתקות</button></div></div>';
 }
 
 export function joinFormHTML() {
@@ -37,8 +35,8 @@ export function chooseHTML() {
     return '<button class="hatc" data-a="pick" data-v="' + esc(hid) + '"><span class="hico" aria-hidden="true">' + HATS[kind].icon + '</span>' +
       '<span class="htx"><b>' + esc(info?.title || 'טוען…') + '</b><span>' + HATS[kind].board + (hid === store.returnTo ? ' · פתוח עכשיו' : '') + '</span></span></button>';
   };
-  return '<div class="card pad" style="margin-top:30px"><h3 style="font-size:26px">איזה לוח לפתוח?</h3><p>אתם בכמה לוחות, למשל הלוח שלכם והלוח של ההורים. אפשר לעבור ביניהם בכל רגע מהתפריט שבתמונת הפרופיל.</p>' +
+  return '<div class="card pad" style="margin-top:30px"><h3 style="font-size:26px">איזה לוח לפתוח?</h3><p>החשבון שלך נמצא ביותר מלוח אחד. בוחרים איזה לפתוח, ואפשר לעבור מהתפריט של הפרופיל.</p>' +
     '<div class="hats">' + ids.map(card).join('') + '</div>' +
     '<div class="btns" style="margin-top:12px">' + (store.returnTo ? '<button class="link" data-a="back">ביטול</button>' : '') +
-    '<button class="link" data-a="addboard">לוח נוסף</button><button class="link" data-a="logout">התנתקות</button></div></div>';
+    '<button class="link" data-a="logout">התנתקות</button></div></div>';
 }

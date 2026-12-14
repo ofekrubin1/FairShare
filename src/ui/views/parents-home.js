@@ -4,7 +4,7 @@ import { TODAY, byDate, dayMonth, nextFridays, yearOf } from '../../lib/dates.js
 import { store } from '../../store.js';
 import { esc } from '../dom.js';
 import { eventRow } from './rows.js';
-import { HOLIDAY_CARDS, WEEKENDS, cardsHTML, heroHead } from './home.js';
+import { HOLIDAY_CARDS, WEEKENDS, heroHead, nextHTML } from './home.js';
 
 const occData = o => 'data-k="' + o.k + '" data-n="' + o.n + '" data-d="' + o.date + '"';
 /** A child family as a small tag. state: in (coming), plan (expected to come), out (elsewhere), unk (not known). */
@@ -18,7 +18,14 @@ export function parentsHeroHTML() {
   }
   const next = b.tracked(TODAY).slice(0, HOLIDAY_CARDS);
   if (!next.length) return '<div class="hero"><small>אין חגים בסבב בשנה הקרובה</small></div>';
-  return cardsHTML(next.map(parentsCard));
+  return nextHTML(next, parentsTile, parentsCard);
+}
+
+/** "2 מתוך 3": how many child families come (or are expected). */
+function parentsTile(o) {
+  const s = store.board.status(o);
+  const text = s.unknown.length === s.kids.length && !s.done ? 'עוד לא ידוע' : s.coming.length + ' מתוך ' + s.kids.length;
+  return [text, store.board.cfg.hosts.c, s.done];
 }
 
 function parentsCard(o, i) {

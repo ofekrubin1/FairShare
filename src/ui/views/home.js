@@ -1,27 +1,33 @@
 // The plan tab (תכנון): the next holiday card, this Shabbat, coming holidays and weddings.
-import { TODAY, byDate, dayMonth, daysBetween, nextFridays, yearOf } from '../../lib/dates.js';
+import { TODAY, byDate, dayMonth, daysBetween, fmtShort, nextFridays, yearOf } from '../../lib/dates.js';
 import { HOLIDAY, gatheringDate, nightLabel, whenText } from '../../lib/holidays.js';
 import { store } from '../../store.js';
 import { esc } from '../dom.js';
 import { eventRow } from './rows.js';
 
-/** The home screen fits a phone without scrolling much: the next holidays as cards to swipe, a month of weekends. */
+/** The home screen fits a phone without scrolling much: the next holidays, a month of weekends. */
 export const WEEKENDS = 4, HOLIDAY_CARDS = 4;
 
 const occData = o => 'data-k="' + o.k + '" data-n="' + o.n + '" data-d="' + o.date + '"';
 
-/** The holidays in the rotation as cards side by side (swipe), with a dot per card and the all-years table. */
-export function cardsHTML(cards) {
-  if (cards.length < 2) return cards.join('');
-  return '<div class="heros">' + cards.join('') + '</div><div class="hnav"><span class="hdots">' + cards.map((c, i) => '<button data-a="hgo" data-v="' + i + '" aria-label="חג ' + (i + 1) + ' מתוך ' + cards.length + '"' + (i ? '' : ' class="on"') + '></button>').join('') + '</span>' +
-    '<button class="link" data-a="table">טבלת כל השנים</button></div>';
+/** The next holidays in the rotation: a row of small tiles (what, when, who) and the big card of the one picked.
+    tile(o) = [inner HTML, colour, who is planned (solid) or expected (dashed)]; card(o, i) = the big card. */
+export function nextHTML(next, tile, card) {
+  if (next.length < 2) return card(next[0], 0);
+  const i = Math.min(store.nextPick || 0, next.length - 1);
+  return '<div class="nexthd"><span>החגים הבאים</span><button class="link" data-a="table">טבלת כל השנים</button></div>' +
+    '<div class="nexts" role="tablist" aria-label="החגים הבאים">' + next.map((o, j) => {
+      const [inner, color, done] = tile(o), h = HOLIDAY[o.k];
+      return '<button class="nx" role="tab" data-a="hgo" data-v="' + j + '" aria-selected="' + (i === j) + '" style="--c:' + color + '">' +
+        '<b>' + h.n + '</b><span>' + (h.parts ? nightLabel(o.k, o.n) : fmtShort(gatheringDate(o.k, o.date))) + '</span><em><i class="' + (done ? '' : 'p') + '"></i>' + inner + '</em></button>';
+    }).join('') + '</div>' + card(next[i], i);
 }
 
 /** The card's title: the holiday, and which evening when it has several (each evening rotates on its own). */
 export function heroHead(o, i) {
   const h = HOLIDAY[o.k];
   const part = h.parts ? '<span class="part">' + nightLabel(o.k, o.n) + '</span>' : '';
-  return '<div class="hhead"><div><span class="kick">' + (i ? 'ואחר כך' : 'החג הבא') + '</span><h2>' + h.n + part + '</h2><div class="when">' + (h.sub ? h.sub + ' · ' : '') + whenText(o.k, o.date) + '</div></div>' + countdownHTML(o) + '</div>';
+  return '<div class="hhead"><div><span class="kick">' + (i ? 'בהמשך' : 'החג הבא') + '</span><h2>' + h.n + part + '</h2><div class="when">' + (h.sub ? h.sub + ' · ' : '') + whenText(o.k, o.date) + '</div></div>' + countdownHTML(o) + '</div>';
 }
 
 export function countdownHTML(o) {
@@ -33,7 +39,12 @@ export function countdownHTML(o) {
 export function heroHTML() {
   const b = store.board, next = b.tracked(TODAY).slice(0, HOLIDAY_CARDS);
   if (!next.length) return '<div class="hero"><small>אין חגים בסבב בשנה הקרובה</small></div>';
-  return cardsHTML(next.map(heroCard));
+  return nextHTML(next, kidsTile, heroCard);
+}
+
+function kidsTile(o) {
+  const b = store.board, st = b.status(o);
+  return [st?.h ? esc(b.hostLabel(st.h, st.e)) : 'עוד לא ידוע', st?.h ? b.hostColor(st.h) : 'var(--mut)', Boolean(st?.done)];
 }
 
 function heroCard(o, i) {
