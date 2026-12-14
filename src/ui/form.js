@@ -63,29 +63,34 @@ function draw() {
   const b = store.board, isHol = F.cat === 'hol', isShab = F.cat === 'shab', isNamed = named(), wed = F.cat === 'wed';
   let h = '<div class="ov" data-a="close"><form class="sheet" id="frm" role="dialog" aria-label="אירוע"><div style="display:flex;justify-content:space-between;align-items:center"><h2>' + (F.id ? 'עריכה' : 'אירוע חדש') + '</h2>' +
     '<button type="button" class="btn ghost" data-a="close" aria-label="סגירה">✕</button></div>';
-  h += '<label class="f">מה?</label><div class="chips row1">' + b.categories.map(c => chip('fc', c.k, F.cat, c.n)).join('') + '</div>';
+  h += '<div class="chips row1" role="group" aria-label="מה?">' + b.categories.map(c => chip('fc', c.k, F.cat, c.n)).join('') + '</div>';
   if (isHol) {
     h += '<label class="f">איזה חג?</label><div class="chips">' + HOLIDAYS.map(x => chip('fh', x.k, F.hol, x.n)).join('') + '</div>';
     if (hasEvenings(F.hol)) h += '<label class="f">' + (F.hol === 'han' ? 'איזה נר?' : 'איזה ערב?') + '</label><div class="chips">' +
       Array.from({ length: eveningCount(F.hol) }, (_, i) => chip('fn', i + 1, F.n || 1, F.hol === 'han' ? 'נר ' + (i + 1) : nightLabel(F.hol, i + 1))).join('') + '</div>';
-    h += '<p class="note">' + whenText(F.hol, F.date) + '</p>';
-    if (forParents()) { if (!F.id) { const s = b.status({ k: F.hol, n: F.n || 1, date: F.date }); if (s.coming.length) h += '<p class="note">לפי הסבב: ' + esc(s.coming.map(x => x.kid.n).join(', ')) + '</p>'; } }
-    else if (!F.id && !F.host) { const p = b.predict(F.hol, F.n || 1, F.date); if (p?.h) h += '<p class="note">לפי הסבב: ' + esc(b.atName(p.h)) + '</p>'; }
+    let rot = '';
+    if (forParents()) { if (!F.id) { const s = b.status({ k: F.hol, n: F.n || 1, date: F.date }); if (s.coming.length) rot = 'לפי הסבב: ' + s.coming.map(x => x.kid.n).join(', '); } }
+    else if (!F.id && !F.host) { const p = b.predict(F.hol, F.n || 1, F.date); if (p?.h) rot = 'לפי הסבב: ' + b.atName(p.h); }
+    h += '<p class="note">' + whenText(F.hol, F.date) + (rot ? ' · ' + esc(rot) : '') + '</p>';
   }
   const parents = forParents();
   // A birthday asks whom it is for: the lists show "יום הולדת ל…" (board.title).
   const bday = F.cat === 'bday';
   if (isNamed) h += '<label class="f" for="f-title">' + (wed ? 'של מי החתונה?' : bday ? 'למי חוגגים?' : 'מה האירוע?') + '</label><input class="in" id="f-title" value="' + esc(F.title) + '" placeholder="' + (wed ? 'למשל: נועה ואיתי' : bday ? (parents ? 'למשל: נועם, בן 5' : 'למשל: סבתא רחל, 80') : parents ? 'למשל: ארוחה לכבוד סבתא' : 'למשל: ברית לאחיין') + '">' + errorHTML('title');
-  if (!isHol) h += '<label class="f" for="f-date">תאריך' + (isShab ? ' (יום שישי)' : '') + '</label><input class="in" type="date" id="f-date" value="' + esc(F.date) + '">' + errorHTML('date');
-  if (isNamed && !parents) h += '<label class="f" for="f-venue">' + (wed ? 'איפה החתונה?' : 'איפה האירוע?') + ' <span style="opacity:.7">(לא חובה)</span></label><input class="in" id="f-venue" value="' + esc(F.venue || '') + '" placeholder="' + (wed ? 'למשל: אולמי הגן, ראשון לציון' : 'למשל: בבית של סבתא') + '">';
+  // Two short fields share a row, so the whole sheet fits one phone screen.
+  const dateField = '<div><label class="f" for="f-date">תאריך' + (isShab ? ' (יום שישי)' : '') + '</label><input class="in" type="date" id="f-date" value="' + esc(F.date) + '"></div>';
+  const venueField = isNamed && !parents ? '<div><label class="f" for="f-venue">איפה? <span style="opacity:.7">(לא חובה)</span></label><input class="in" id="f-venue" value="' + esc(F.venue || '') + '" placeholder="' + (wed ? 'למשל: אולמי הגן' : 'למשל: אצל סבתא') + '"></div>' : '';
+  if (!isHol) h += (venueField ? '<div class="frow">' + dateField + venueField + '</div>' : dateField) + errorHTML('date');
   if (parents) h += parentsWhoHTML();
   else {
     h += hostPickerHTML();
     if (F.host === 'oth') h += '<input class="in" id="f-place" style="margin-top:10px" value="' + esc(F.place) + '" placeholder="' + (isNamed ? 'למשל: חברים מהעבודה' : 'אצל מי / איפה?') + '">';
   }
   if (wed) {
-    if (F.date > TODAY) h += '<label class="f">סטטוס</label><div class="chips">' + WEDDING_STATUS.map(([v, n]) => chip('fst', v, F.status || 'invited', n)).join('') + '</div>';
-    h += '<label class="f" for="f-gift">מתנה (₪, לא חובה)</label><input class="in" id="f-gift" inputmode="numeric" value="' + esc(F.gift) + '">';
+    const gift = '<div class="fgift"><label class="f" for="f-gift">מתנה ₪</label><input class="in" id="f-gift" inputmode="numeric" placeholder="לא חובה" value="' + esc(F.gift) + '"></div>';
+    h += F.date > TODAY
+      ? '<div class="frow wst"><div><label class="f">סטטוס</label><div class="chips stat">' + WEDDING_STATUS.map(([v, n]) => chip('fst', v, F.status || 'invited', n)).join('') + '</div></div>' + gift + '</div>'
+      : gift;
   }
   h += '<div class="acts">' + (F.id ? '<button type="button" class="btn danger" data-a="del">מחיקה</button>' : '') + '<button class="btn" type="submit">שמירה</button></div></form></div>';
   const y = $('.sheet')?.scrollTop || 0;

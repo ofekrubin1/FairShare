@@ -59,3 +59,23 @@ test('a long press on the + moves it; it stays there, and a tap still adds', asy
   await fab.click();
   await expect(page.locator('.sheet')).toBeVisible();
 });
+
+test('the add / edit sheet fits one screen for every kind, and nothing scrolls sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 }); // an iPhone with Safari's bars
+  await newBoard(page, 'kids', 'נועה');
+  await page.locator('[data-a=setupdone]').click();
+  await tab(page, 'set');
+  await page.locator('#view [data-a=demo]').click();
+  await expect(toast(page)).toHaveText(/נטענו/);
+  await tab(page, 'home');
+  const fits = () => page.locator('.sheet').evaluate(s => ({ tall: s.scrollHeight - s.clientHeight, wide: s.scrollWidth - s.clientWidth, page: document.documentElement.scrollWidth - innerWidth }));
+  for (const kind of ['hol', 'shab', 'wed', 'bday', 'fam']) {
+    await page.locator('#fab').click();
+    await page.locator(`#frm [data-a=fc][data-v=${kind}]`).click();
+    expect(await fits(), kind).toEqual({ tall: 0, wide: 0, page: 0 });
+    await page.locator('#frm [data-a=close]').click();
+  }
+  await page.locator('#view .swr .row').first().click(); // editing a wedding: the longest
+  await expect(page.locator('#frm h2')).toHaveText('עריכה');
+  expect(await fits(), 'edit').toEqual({ tall: 0, wide: 0, page: 0 });
+});
