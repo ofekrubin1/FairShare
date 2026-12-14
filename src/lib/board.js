@@ -56,7 +56,14 @@ export class Board {
     return this.occ.find(x => x.k === k && (HOLIDAY[k].nights || x.n === 1) && x.d0 >= addDays(today, -10))?.d0 || today;
   }
 
-  title(e) { return e.cat === 'hol' ? holidayName(e.hol, e.n) : e.cat === 'shab' ? 'שבת' : (e.title || CATEGORY_NAME[e.cat]); }
+  /** A wedding or a birthday says what it is: "חתונה לנועה ואיתי", "יום הולדת לאבא" (unless the name already says it). */
+  title(e) {
+    if (e.cat === 'hol') return holidayName(e.hol, e.n);
+    if (e.cat === 'shab') return 'שבת';
+    const t = (e.title || '').trim(), kind = { wed: 'חתונה', bday: 'יום הולדת' }[e.cat];
+    if (!t) return CATEGORY_NAME[e.cat];
+    return kind && !t.startsWith(kind.slice(0, 4)) ? kind + ' ל' + t : t;
+  }
 }
 
 export const isFamily = h => h === 'A' || h === 'B';

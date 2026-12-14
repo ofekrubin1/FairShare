@@ -89,7 +89,6 @@ const VIEW = {
   ffam(t, ev, v) { store.filters.fam = v; store.shabbatMonths = 1; store.saveUI(); store.changed(); },
   /** The dots under the holiday cards: show that card. */
   hgo(t, ev, v) { showCard(+v); },
-  weds() { goTo('log', { view: 'list', cat: 'wed', wed: 'up' }); },
   events() { goTo('log', { view: 'list', cat: 'all' }); },
   table() { goTo('log', { view: 'table' }); },
   copycode() { navigator.clipboard?.writeText(shareText()).then(() => toast('ההזמנה הועתקה'), () => toast('ההעתקה נחסמה בדפדפן')); },

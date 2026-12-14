@@ -140,8 +140,10 @@ test('the sheet: weddings, Shabbat, holidays — checks, edit, delete and undo',
   await sheet.locator('[data-a=fst][data-v=yes]').click();
   await sheet.locator('#f-gift').fill('600');
   await save.click();
-  await expect(toast(page)).toHaveText('נשמר: נועה ואיתי');
-  await expect(page.locator('#view')).toContainText('נועה ואיתי');
+  await expect(toast(page)).toHaveText('נשמר: חתונה לנועה ואיתי');
+  // the plan lists it under upcoming events, saying what kind it is
+  await expect(page.locator('#view .sh h3', { hasText: 'אירועים קרובים' })).toBeVisible();
+  await expect(page.locator('#view .row', { hasText: 'חתונה לנועה ואיתי' })).toBeVisible();
   await expect(page.locator('#view .pill.yes')).toHaveText('אישרנו הגעה');
 
   // Shabbat must be a Friday
@@ -199,7 +201,12 @@ test('history: filters, older Shabbatot, wedding archive and the table', async (
   await coupleBoard(page);
   await page.locator('#view [data-a=demo]').click();
   await expect(toast(page)).toHaveText(/נטענו/);
-  await page.locator('#view [data-a=weds]').click(); // "כל החתונות"
+  // upcoming events on the plan: weddings, birthdays and other events, each saying what it is
+  const upcoming = page.locator('#view section', { hasText: 'אירועים קרובים' }).locator('.row');
+  await expect(upcoming).toHaveCount(3); // the sample's future ones
+  await expect(upcoming.first()).toContainText('חתונה ל');
+  await tab(page, 'log');
+  await page.locator('#view [data-a=fcat][data-v=wed]').click();
   await expect(page.locator('#view [data-a=fcat][aria-selected=true]')).toHaveText('חתונה');
 
   await page.locator('#view [data-a=fwed][data-v=arc]').click();

@@ -86,15 +86,18 @@ function weekendsHTML() {
 
 export function homeHTML() {
   const b = store.board;
-  const weddings = b.list.filter(e => e.cat === 'wed' && e.date >= TODAY).sort(byDate).slice(0, 3);
+  // Weddings, birthdays and other events alike; each row says which it is.
+  const events = b.list.filter(e => EVENT_KINDS.includes(e.cat) && e.date >= TODAY).sort(byDate).slice(0, 4);
   return (b.cfg.demo ? '<p class="demo">מוצגים נתוני דוגמה. אפשר למחוק אותם במסך ההגדרות.</p>' : '') +
     fillTipHTML() + weekendsHTML() +
-    '<section><div class="sh"><h3>חתונות קרובות</h3><button class="link" data-a="weds">כל החתונות</button></div><div class="card">' +
-    (weddings.length ? weddings.map(eventRow).join('') : '<p class="note" style="margin:12px 0">אין חתונות קרובות</p>') + '</div></section>';
+    '<section><div class="sh"><h3>אירועים קרובים</h3><button class="link" data-a="events">כל האירועים</button></div><div class="card">' +
+    (events.length ? events.map(eventRow).join('') : '<p class="note" style="margin:12px 0">אין אירועים קרובים. חתונה, יום הולדת או אירוע אחר מוסיפים בכפתור +</p>') + '</div></section>';
 }
 
 /** Few past holidays marked yet (6 or fewer): a card on the home screen that opens the history grid.
     ✕ hides it for good on this device (per board). Viewers cannot fill it in, so they never see it. */
+/** The kinds of event shown under אירועים קרובים ('oth' is an old name of 'fam'). */
+const EVENT_KINDS = ['wed', 'bday', 'fam', 'oth'];
 const TIP_KEY = hid => 'fairshare.nofill.' + hid;
 export const FILL_ENOUGH = 6;
 export function fillTipHTML() {
