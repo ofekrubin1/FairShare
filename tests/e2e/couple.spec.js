@@ -63,11 +63,14 @@ test('the plan: confirm the next holiday in one tap, and undo', async ({ page })
   await expect(page.locator('#view table .tag').first()).toBeVisible();
 });
 
-test('Shabbat in one tap, and this year\'s balance', async ({ page }) => {
+test('four weekends, one tap each (again to clear), and this year\'s balance', async ({ page }) => {
   await coupleBoard(page);
   await page.locator('#view [data-a=demo]').click(); // the plan shows once there is something logged
   await expect(toast(page)).toHaveText(/נטענו \d+ רישומים לדוגמה/);
-  const a = page.locator('#view [data-a=shab][data-h=A]'), b = page.locator('#view [data-a=shab][data-h=B]');
+  const weekends = page.locator('#view .wk');
+  await expect(weekends).toHaveCount(4);
+  await expect(weekends.first()).toContainText('השבוע');
+  const a = weekends.first().locator('[data-a=shab][data-h=A]'), b = weekends.first().locator('[data-a=shab][data-h=B]');
   await a.click();
   await expect(a).toHaveAttribute('aria-pressed', 'true');
   await expect(toast(page)).toHaveText(/נשמר: שבת אצל/);
@@ -75,6 +78,17 @@ test('Shabbat in one tap, and this year\'s balance', async ({ page }) => {
   await expect(b).toHaveAttribute('aria-pressed', 'true');
   await expect(a).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#view .legend')).toContainText('שבתות ב־' + THIS_YEAR);
+  await b.click(); // again: cleared
+  await expect(b).toHaveAttribute('aria-pressed', 'false');
+  await expect(toast(page)).toHaveText(/בוטל: שבת אצל/);
+  const later = weekends.nth(3).locator('[data-a=shab][data-h=home]'); // a month ahead
+  await later.click();
+  await expect(later).toHaveAttribute('aria-pressed', 'true');
+
+  // the coming holidays: only those in the rotation, one line each
+  const rows = page.locator('#view .row.sm');
+  await expect(rows).toHaveCount(4);
+  await expect(page.locator('#view .row.sm', { hasText: 'לא בסבב' })).toHaveCount(0);
 });
 
 test('the sheet: weddings, Shabbat, holidays — checks, edit, delete and undo', async ({ page }) => {

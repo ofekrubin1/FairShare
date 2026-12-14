@@ -79,10 +79,13 @@ test('the next holiday: who is expected, confirm the list, undo, and edit', asyn
   await expect(page.locator('#view .legend')).toContainText('דנה ורון');
 });
 
-test('Friday dinner: one tap per family', async ({ page }) => {
+test('Friday dinners for four weekends: one tap per family', async ({ page }) => {
   await parentsBoard(page);
-  const chips = page.locator('#view [data-a=pshab]');
+  await expect(page.locator('#view .wk')).toHaveCount(4);
+  await expect(page.locator('#view [data-a=pshab]')).toHaveCount(8);
+  const chips = page.locator('#view .wk').first().locator('[data-a=pshab]');
   await expect(chips).toHaveCount(2);
+  await expect(chips.first()).toHaveText('דנה'); // short names, one line
   await chips.first().click();
   await expect(chips.first()).toHaveAttribute('aria-pressed', 'true');
   await expect(toast(page)).toHaveText('דנה ורון מגיעים בשישי');
@@ -92,10 +95,13 @@ test('Friday dinner: one tap per family', async ({ page }) => {
   await expect(chips.first()).toHaveAttribute('aria-pressed', 'false');
   await expect(toast(page)).toHaveText('דנה ורון לא מגיעים בשישי');
 
+  const later = page.locator('#view .wk').nth(3).locator('[data-a=pshab]').first();
+  await later.click();
+  await expect(later).toHaveAttribute('aria-pressed', 'true');
   await tab(page, 'log');
   await page.locator('#view [data-a=fcat][data-v=shab]').click();
-  await expect(page.locator('#view .row')).toHaveCount(1);
-  await expect(page.locator('#view .row')).toContainText('יואב ומיכל');
+  await expect(page.locator('#view .row')).toHaveCount(2);
+  await expect(page.locator('#view .row').last()).toContainText('יואב ומיכל');
 });
 
 test('birthdays, events and holidays in the sheet (no weddings here)', async ({ page }) => {

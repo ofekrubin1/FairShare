@@ -25,6 +25,12 @@ export function fridayOf(s) {
 }
 
 const weekdayFmt = new Intl.DateTimeFormat('he', { weekday: 'short', timeZone: 'UTC' });
+/** "3.4" */
+export const dayMonth = s => (+s.slice(8, 10)) + '.' + (+s.slice(5, 7));
+/** "ה׳ 3.4" */
+export const fmtShort = s => weekdayFmt.format(new Date(dayNum(s) * 864e5)).replace(/^יום\s*/, '') + ' ' + dayMonth(s);
+/** The Fridays of the coming weekends, starting with this one. */
+export const nextFridays = (s, n) => Array.from({ length: n }, (_, i) => addDays(fridayOf(s), 7 * i));
 /** "יום ה׳ 3.4.25" */
 export function fmt(s) {
   const [y, m, d] = s.split('-');

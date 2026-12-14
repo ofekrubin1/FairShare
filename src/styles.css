@@ -268,3 +268,29 @@ table.fill td .tag{min-width:0;padding:3px 2px;font-size:12px;white-space:normal
 .cdash{color:var(--mut)}
 td .tag.out{background:var(--soft);color:var(--mut)}
 td .tag.p.out{background:transparent;border-color:var(--line)}
+
+/* ---------- home: a month of weekends and a short holiday list, without much scrolling ---------- */
+.wks{display:flex;flex-direction:column;gap:8px;padding-block:12px}
+.wk{display:flex;align-items:center;gap:10px}
+.wk .wd{flex:none;width:42px;display:flex;flex-direction:column;line-height:1.15}
+.wk .wd b{font-weight:600;font-size:15px}
+.wk .wd small{font-size:11px;color:var(--mut)}
+.quick.sm{flex:1;gap:6px}
+.quick.sm button{height:36px;border-radius:10px;font-size:14px;gap:5px;padding:0 4px}
+.quick.sm button i{width:8px;height:8px}
+.wk .wo{flex:none;max-width:70px;font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wk .chips{flex:1;gap:6px}
+.chip.sm{min-height:34px;padding:4px 10px;font-size:13.5px}
+.chip.sm i{width:8px;height:8px}
+.wks .bal{margin-top:4px}
+.wks .legend{margin-top:0}
+.row.sm{padding:9px 0;gap:10px}
+.row.sm .dot{width:10px;height:10px}
+.row.sm .t{flex-direction:row;align-items:baseline;gap:8px;min-width:0}
+.row.sm .t b{font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.sm .t span{font-size:13px;white-space:nowrap;flex:none}
+.row.sm .who{flex:none;max-width:46%;font-style:normal;font-size:14px;font-weight:500;color:var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kq{flex:1;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px}
+.kq .chip.sm{padding:4px 6px;display:flex;align-items:center;justify-content:center;min-width:0}
+.kq .chip.sm span{overflow:hidden;text-overflow:ellipsis}
+.row.sm .kdots{flex:none}

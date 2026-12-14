@@ -1,10 +1,11 @@
 // The hosting parents' home tab (אצלנו): who comes for the next holiday, this Friday's dinner,
 // coming holidays, birthdays and events.
-import { TODAY, byDate, daysBetween, fmt, fridayOf, yearOf } from '../../lib/dates.js';
+import { TODAY, byDate, dayMonth, daysBetween, nextFridays, yearOf } from '../../lib/dates.js';
 import { HOLIDAY, gatheringDate, nightLabel, whenText } from '../../lib/holidays.js';
 import { store } from '../../store.js';
 import { esc } from '../dom.js';
 import { eventRow, occurrenceRow } from './rows.js';
+import { HOLIDAY_ROWS, WEEKENDS } from './home.js';
 
 const occData = o => 'data-k="' + o.k + '" data-n="' + o.n + '" data-d="' + o.date + '"';
 /** A child family as a small tag. state: in (coming), plan (expected to come), out (elsewhere), unk (not known). */
@@ -43,26 +44,34 @@ export function parentsHeroHTML() {
     '<div class="hbtns">' + btns + '</div></div>';
 }
 
-/** This Friday's dinner: one tap per child family. */
-function fridayHTML() {
-  const b = store.board, fr = fridayOf(TODAY), cur = b.list.find(e => e.cat === 'shab' && e.date === fr), ro = store.readOnly;
+/** "דנה ורון" → "דנה": one line per weekend; the colour and the legend tell the families apart. */
+const shortName = n => n.split(/\s+ו/)[0].trim() || n;
+
+/** Friday dinners for the coming four weekends: one tap per child family. */
+function fridaysHTML() {
+  const b = store.board, ro = store.readOnly;
   const Y = yearOf(TODAY), count = b.fridayCounts(Y, TODAY);
-  const chips = b.kids.map(k => '<button type="button" class="chip fam" style="--c:' + k.c + '" data-a="pshab" data-g="' + esc(k.id) + '" data-d="' + fr + '" aria-pressed="' + Boolean(cur?.guests?.includes(k.id)) + '"' + (ro ? ' disabled' : '') + '><i></i>' + esc(k.n) + '</button>').join('');
+  const rows = nextFridays(TODAY, WEEKENDS).map((fr, i) => {
+    const cur = b.list.find(e => e.cat === 'shab' && e.date === fr);
+    const chips = b.kids.map(k => '<button type="button" class="chip fam sm" style="--c:' + k.c + '" data-a="pshab" data-g="' + esc(k.id) + '" data-d="' + fr + '" aria-pressed="' + Boolean(cur?.guests?.includes(k.id)) +
+      '" aria-label="' + esc(k.n + ', שישי ' + dayMonth(fr)) + '"' + (ro ? ' disabled' : '') + '><i></i><span>' + esc(shortName(k.n)) + '</span></button>').join('');
+    return '<div class="wk"><span class="wd"><b>' + dayMonth(fr) + '</b><small>' + (i === 0 ? 'השבוע' : 'שישי') + '</small></span><div class="kq" style="--n:' + Math.min(b.kids.length, 4) + '">' + chips + '</div></div>';
+  }).join('');
   const legend = Object.keys(count).length
     ? '<div class="legend"><span>ארוחות שישי ב־' + Y + ':</span>' + b.kids.map(k => '<span><b style="--c:' + k.c + '">' + esc(k.n) + '</b> ' + (count[k.id] || 0) + '</span>').join('') + '</div>' : '';
-  return '<section><div class="sh"><h3>ארוחת שישי הקרובה</h3><small>' + fmt(fr) + '</small></div><div class="card pad"><p class="note" style="margin:0 0 10px">מי מגיע? מסמנים בלחיצה</p><div class="chips">' + chips + '</div>' + legend + '</div></section>';
+  return '<section><div class="sh"><h3>ארוחות שישי</h3><small>מי מגיע? לחיצה מסמנת</small></div><div class="card pad wks">' + rows + legend + '</div></section>';
 }
 
 export function parentsHomeHTML() {
   const b = store.board;
   if (!b.kids.length) return '';
   const first = b.tracked(TODAY)[0];
-  const coming = b.upcoming(TODAY, 14).filter(o => o !== first && b.rule(o.k, o.n) !== 'none').slice(0, 6);
+  const coming = b.upcoming(TODAY, 14).filter(o => o !== first && b.rule(o.k, o.n) !== 'none').slice(0, HOLIDAY_ROWS);
   const events = b.list.filter(e => (e.cat === 'bday' || e.cat === 'fam') && e.date >= TODAY).sort(byDate).slice(0, 4);
   const noHistory = !b.list.some(e => e.cat === 'hol' && e.date < TODAY);
   return (b.cfg.demo ? '<p class="demo">מוצגים נתוני דוגמה. אפשר למחוק אותם במסך ההגדרות.</p>' : '') +
     (noHistory ? '<section class="edit-only"><div class="card pad tip"><b>שהאפליקציה תדע מי מגיע</b><p class="note">מסמנים בדקה מי היה אצלכם בחגים של השנים האחרונות, והסבב של כל משפחה ממשיך משם.</p><button class="btn" data-a="setup" data-v="2">השלמת היסטוריה</button></div></section>' : '') +
-    fridayHTML() +
+    fridaysHTML() +
     '<section><div class="sh"><h3>החגים הבאים</h3><button class="link" data-a="table">טבלת כל השנים</button></div><div class="card">' +
     (coming.length ? coming.map(occurrenceRow).join('') : '<p class="note">אין עוד חגים בסבב בשנה הקרובה</p>') + '</div></section>' +
     '<section><div class="sh"><h3>ימי הולדת ואירועים</h3><button class="link" data-a="events">כל האירועים</button></div><div class="card">' +

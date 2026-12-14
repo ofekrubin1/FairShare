@@ -1,9 +1,12 @@
 // The plan tab (תכנון): the next holiday card, this Shabbat, coming holidays and weddings.
-import { TODAY, byDate, daysBetween, fmt, fridayOf, yearOf } from '../../lib/dates.js';
+import { TODAY, byDate, dayMonth, daysBetween, nextFridays, yearOf } from '../../lib/dates.js';
 import { HOLIDAY, gatheringDate, nightLabel, whenText } from '../../lib/holidays.js';
 import { store } from '../../store.js';
 import { esc } from '../dom.js';
 import { eventRow, occurrenceRow } from './rows.js';
+
+/** The home screen fits a phone without scrolling much: a month of weekends, a few holidays. */
+export const WEEKENDS = 4, HOLIDAY_ROWS = 4;
 
 const occData = o => 'data-k="' + o.k + '" data-n="' + o.n + '" data-d="' + o.date + '"';
 
@@ -37,29 +40,36 @@ export function heroHTML() {
     '<div class="hbtns">' + btns + '</div></div>';
 }
 
-function shabbatHTML() {
-  const b = store.board, fr = fridayOf(TODAY), ro = store.readOnly;
-  const cur = b.list.find(e => e.cat === 'shab' && e.date === fr);
+/** The coming four weekends, one tap each (tap again to clear), and this year's balance. */
+function weekendsHTML() {
+  const b = store.board, ro = store.readOnly;
+  const label = h => esc(h === 'home' ? 'בבית' : b.short(h));
+  const rows = nextFridays(TODAY, WEEKENDS).map((fr, i) => {
+    const cur = b.list.find(e => e.cat === 'shab' && e.date === fr);
+    const btns = ['A', 'B', 'home'].map(h => '<button ' + (ro ? 'disabled ' : '') + 'style="--c:' + b.hostColor(h) + '" aria-pressed="' + (cur?.host === h) + '" data-a="shab" data-h="' + h + '" data-d="' + fr +
+      '" aria-label="' + esc('שבת ' + dayMonth(fr) + ': ' + b.atName(h)) + '"><i></i>' + label(h) + '</button>').join('');
+    const other = cur?.host === 'oth' ? '<span class="wo" title="' + esc(b.hostName('oth', cur)) + '">' + esc(b.hostName('oth', cur)) + '</span>' : '';
+    return '<div class="wk"><span class="wd"><b>' + dayMonth(fr) + '</b><small>' + (i === 0 ? 'השבוע' : 'שישי') + '</small></span><div class="quick sm">' + btns + '</div>' + other + '</div>';
+  }).join('');
+
   const Y = yearOf(TODAY), done = b.list.filter(e => e.cat === 'shab' && yearOf(e.date) === Y && e.date <= TODAY);
   const count = { A: 0, B: 0, home: 0, oth: 0 };
   done.forEach(e => { count[e.host] = (count[e.host] || 0) + 1; });
   const total = done.length || 1;
-  const label = h => esc(h === 'home' ? 'בבית' : b.short(h));
-  const quick = ['A', 'B', 'home'].map(h => '<button ' + (ro ? 'disabled ' : '') + 'style="--c:' + b.hostColor(h) + '" aria-pressed="' + (cur?.host === h) + '" data-a="shab" data-h="' + h + '" data-d="' + fr + '" title="' + esc(b.hostName(h)) + '"><i></i>' + label(h) + '</button>').join('');
   const balance = done.length
     ? '<div class="bal">' + ['A', 'B', 'home', 'oth'].filter(h => count[h]).map(h => '<div style="--c:' + b.hostColor(h) + ';width:' + (count[h] / total * 100) + '%"></div>').join('') + '</div>' +
       '<div class="legend"><span>שבתות ב־' + Y + ':</span>' + ['A', 'B', 'home'].map(h => '<span><b style="--c:' + b.hostColor(h) + '">' + label(h) + '</b> ' + (count[h] || 0) + '</span>').join('') + '</div>'
     : '';
-  return '<section><div class="sh"><h3>השבת הקרובה</h3><small>' + fmt(fr) + '</small></div><div class="card pad"><div class="quick">' + quick + '</div>' + balance + '</div></section>';
+  return '<section><div class="sh"><h3>סופי השבוע הקרובים</h3></div><div class="card pad wks">' + rows + balance + '</div></section>';
 }
 
 export function homeHTML() {
   const b = store.board;
   const first = b.tracked(TODAY)[0];
-  const coming = b.upcoming(TODAY, 14).filter(o => o !== first).slice(0, 6);
+  const coming = b.upcoming(TODAY, 14).filter(o => o !== first && b.rule(o.k, o.n) !== 'none').slice(0, HOLIDAY_ROWS);
   const weddings = b.list.filter(e => e.cat === 'wed' && e.date >= TODAY).sort(byDate).slice(0, 3);
   return (b.cfg.demo ? '<p class="demo">מוצגים נתוני דוגמה. אפשר למחוק אותם במסך ההגדרות.</p>' : '') +
-    shabbatHTML() +
+    weekendsHTML() +
     '<section><div class="sh"><h3>החגים הבאים</h3><button class="link" data-a="table">טבלת כל השנים</button></div><div class="card">' +
     (coming.length ? coming.map(occurrenceRow).join('') : '<p class="note">אין עוד חגים בסבב בשנה הקרובה</p>') + '</div></section>' +
     '<section><div class="sh"><h3>חתונות קרובות</h3><button class="link" data-a="weds">כל החתונות</button></div><div class="card">' +

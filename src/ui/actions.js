@@ -76,8 +76,9 @@ const EDIT = {
     const e = newEvent({ cat: 'hol', hol: t.dataset.k, n: +t.dataset.n || 1, date: t.dataset.d, host: t.dataset.h });
     store.putEvent(e); toast('נשמר ביומן', () => store.deleteEvent(e.id));
   },
-  shab(t) { // the couple's Shabbat, one tap
+  shab(t) { // the couple's Shabbat, one tap; the same tap again clears it
     const d = t.dataset.d, h = t.dataset.h, cur = store.board.list.find(e => e.cat === 'shab' && e.date === d);
+    if (cur?.host === h) { store.deleteEvent(cur.id); toast('בוטל: שבת ' + store.board.atName(h), () => store.putEvent(cur)); return; }
     store.putEvent(cur ? { ...cur, host: h, place: '' } : newEvent({ cat: 'shab', date: d, host: h }));
     toast('נשמר: שבת ' + store.board.atName(h));
   },

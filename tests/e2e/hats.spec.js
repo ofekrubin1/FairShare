@@ -51,7 +51,7 @@ test('a second board, the way back, switching from the header, and choosing on a
   await page.locator('#view [data-a=pick]', { hasText: 'הורים מארחים' }).click();
   await expect(page.locator('nav [aria-current=page]')).toHaveText('הגדרות'); // the same tab, in the other hat
   await tab(page, 'home');
-  await expect(page.locator('#view [data-a=pshab]')).toHaveCount(1);
+  await expect(page.locator('#view [data-a=pshab]')).toHaveCount(4); // one family, four weekends
 });
 
 test('joining someone else\'s board as a second hat; removed from it, back to your own', async ({ page, person }) => {
