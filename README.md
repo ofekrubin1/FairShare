@@ -7,8 +7,11 @@
 
 | מה | איפה |
 |---|---|
-| ממשק | `index.html`, `src/main.js`, `src/styles.css` |
+| הלוגיקה: תאריכים, חגים, סבב, לוחות (בלי דפדפן, נבדקת ב־node) | `src/lib/` |
+| מצב האפליקציה וסנכרון חי עם Firestore | `src/store.js` |
 | כל הקריאות ל־Firebase | `src/firebase.js` |
+| מסכים, טופס ההוספה, מסך הפתיחה, כפתורים | `src/ui/` |
+| עיצוב | `src/styles.css`, `index.html` |
 | חוקי אבטחה (מי רואה ומי עורך) | `firestore.rules` |
 | PWA (manifest, service worker, אייקונים) | `public/` |
 | בדיקות | `tests/` |
@@ -80,6 +83,7 @@ npm run dev                                                               # טר
 ## בדיקות
 
 ```bash
-npm test                  # חוקי האבטחה: זרים חסומים, צפייה בלבד לא כותבת, רק מנהל מנהל הרשאות
-node tests/ui-smoke.cjs   # בדיקת ממשק מלאה (צריך אמולטורים + npm run dev)
+npm test            # הלוגיקה + חוקי האבטחה (מרים אמולטורים לבד)
+npm run test:logic  # רק הלוגיקה, בלי אמולטורים
+npm run test:ui     # בדיקת ממשק מלאה (צריך npm run emu + npm run test-server)
 ```

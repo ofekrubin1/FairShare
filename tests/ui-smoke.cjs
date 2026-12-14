@@ -1,15 +1,18 @@
 const {chromium}=require('playwright');
-// UI smoke test. Needs: emulators running + `npm run dev` (port 5173). Run: node tests/ui-smoke.cjs
+// UI smoke test. Needs: `npm run emu` + `npm run test-server` (port 5160). Run: node tests/ui-smoke.cjs
+// Uses fresh accounts each run, so it does not touch data you are testing with by hand.
+const URL=process.env.APP_URL||'http://localhost:5160';
+const RUN=Date.now().toString(36);
 const S=require('os').tmpdir()+'/';
 async function signIn(page,email,name){
   await page.evaluate(([e,n])=>localStorage.fsTestUser=JSON.stringify({email:e,name:n}),[email,name]);
   await page.click('.gbtn');
 }
 (async()=>{
-  await fetch('http://127.0.0.1:8080/emulator/v1/projects/demo-fairshare/databases/(default)/documents',{method:'DELETE'});await fetch('http://127.0.0.1:9099/emulator/v1/projects/demo-fairshare/accounts',{method:'DELETE'});
   const b=await chromium.launch(); const errs=[];
   const a=await (await b.newContext({viewport:{width:390,height:844}})).newPage();
-  await a.goto('http://localhost:5173'); await signIn(a,'admin@x.test','Admin');
+  a.on('pageerror',e=>errs.push('A '+e.message));
+  await a.goto(URL); await signIn(a,'admin.'+RUN+'@x.test','Admin');
   await a.waitForSelector('[data-a=create]'); await a.click('[data-a=create]');
   await a.waitForTimeout(4000); await a.screenshot({path:S+'ui-a0.png'}); console.log(await a.evaluate(()=>document.body.className+' | '+document.querySelector('#app,main')?.innerText.slice(0,300)));
   await a.waitForTimeout(1500); await a.screenshot({path:S+'ui-a1.png'});
@@ -18,7 +21,7 @@ async function signIn(page,email,name){
   await a.screenshot({path:S+'ui-a2.png',fullPage:true});
   const c=await (await b.newContext({viewport:{width:390,height:844}})).newPage();
   c.on('pageerror',e=>errs.push('C '+e.message));
-  await c.goto('http://localhost:5173'); await signIn(c,'fam@x.test','Fam');
+  await c.goto(URL); await signIn(c,'fam.'+RUN+'@x.test','Fam');
   await c.waitForSelector('#j-code'); await c.fill('#j-code',codes[codes.length-1]);
   await c.click('#joinf button[type=submit]'); await c.waitForTimeout(3000);
   await c.screenshot({path:S+'ui-c1.png'});

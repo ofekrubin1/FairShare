@@ -1,5 +1,6 @@
 // Security-rules test against the local Firebase emulators.
-// Run: firebase emulators:exec --only auth,firestore --project demo-fairshare "node --test tests/rules.test.mjs"
+// Run: `npm test` (starts its own emulators), or `node --test tests/rules.test.mjs` while `npm run emu` is running.
+// Every run uses fresh people, board and codes, so it never touches data you are testing with by hand.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { initializeApp, deleteApp } from 'firebase/app';
@@ -7,14 +8,15 @@ import { getAuth, connectAuthEmulator, signInWithCredential, GoogleAuthProvider 
 import { getFirestore, connectFirestoreEmulator, doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 
 const PROJECT = 'demo-fairshare';
-await fetch(`http://127.0.0.1:8080/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
+const RUN = Date.now().toString(36).toUpperCase().slice(-4);
 
 let n = 0;
 async function person(name) {
   const app = initializeApp({ apiKey: 'demo', projectId: PROJECT, authDomain: 'demo' }, 'p' + n++);
   const auth = getAuth(app); connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
   const db = getFirestore(app); connectFirestoreEmulator(db, '127.0.0.1', 8080);
-  const cred = GoogleAuthProvider.credential(JSON.stringify({ sub: name, email: name + '@example.com', email_verified: true }));
+  const id = name + '.' + RUN;
+  const cred = GoogleAuthProvider.credential(JSON.stringify({ sub: id, email: id + '@example.com', email_verified: true }));
   const { user } = await signInWithCredential(auth, cred);
   return { app, db, uid: user.uid };
 }
@@ -22,7 +24,7 @@ const ok = p => assert.doesNotReject(p);
 const denied = async p => { await assert.rejects(p, e => e.code === 'permission-denied'); };
 
 const A = await person('admin'), B = await person('family'), C = await person('partner'), D = await person('stranger');
-const hid = 'h1', CODE = 'JOIN22';
+const hid = 'h-' + RUN, CODE = 'JN' + RUN, CODE2 = 'J4' + RUN;
 
 test('admin creates a board in one batch', async () => {
   const b = writeBatch(A.db);
@@ -77,8 +79,8 @@ test('a second admin manages people, but never the owner', async () => {
 test('admin rotates the code and removes people', async () => {
   const b = writeBatch(A.db);
   b.delete(doc(A.db, 'joinCodes', CODE));
-  b.set(doc(A.db, 'joinCodes', 'JOIN44'), { hid });
-  b.update(doc(A.db, 'households', hid), { code: 'JOIN44' });
+  b.set(doc(A.db, 'joinCodes', CODE2), { hid });
+  b.update(doc(A.db, 'households', hid), { code: CODE2 });
   await ok(b.commit());
   await denied(setDoc(doc(D.db, 'households', hid, 'members', D.uid), { role: 'view', code: CODE }));
   await ok(deleteDoc(doc(A.db, 'households', hid, 'members', C.uid)));

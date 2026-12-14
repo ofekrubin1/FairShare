@@ -14,6 +14,7 @@ import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   doc, collection, onSnapshot, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, connectFirestoreEmulator,
 } from 'firebase/firestore';
+import { isoLocal } from './lib/dates.js';
 
 const config = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -41,7 +42,7 @@ if (configured && import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === 
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from({ length: 6 }, () => CODE_CHARS[Math.random() * 32 | 0]).join('');
-const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const today = () => isoLocal(new Date());
 
 /* ---------- auth ---------- */
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
