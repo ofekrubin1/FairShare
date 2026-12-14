@@ -7,8 +7,8 @@ export function initFab(fab) {
   let timer = 0, start = null, drag = null, swallow = false;
 
   const box = () => {
-    const nav = document.querySelector('nav');
-    const navTop = nav && nav.offsetParent !== null ? nav.getBoundingClientRect().top : innerHeight;
+    const bar = document.querySelector('nav .tabs');
+    const navTop = bar && bar.getClientRects().length ? bar.getBoundingClientRect().top : innerHeight;
     const s = fab.offsetWidth || 60;
     return { minX: EDGE, maxX: innerWidth - s - EDGE, minY: 60, maxY: navTop - s - EDGE };
   };

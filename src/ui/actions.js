@@ -11,6 +11,7 @@ import { closeForm, formAction, formDateChanged, openForm, openOccurrence, submi
 import { ROLES, shareText } from './views/settings.js';
 import { HATS } from './views/onboard.js';
 import { KIDS_CYCLE, PARENTS_CYCLE, nextIn } from './views/setup.js';
+import { showCard } from './render.js';
 
 const goTo = (tab, filters) => { store.tab = tab; if (filters) Object.assign(store.filters, filters); store.saveUI(); store.changed(); scrollTop(); };
 const parents = () => store.board.kind === 'parents';
@@ -84,10 +85,7 @@ const VIEW = {
   fwed(t, ev, v) { store.filters.wed = v; store.saveUI(); store.changed(); },
   ffam(t, ev, v) { store.filters.fam = v; store.shabbatMonths = 1; store.saveUI(); store.changed(); },
   /** The dots under the holiday cards: show that card. */
-  hgo(t, ev, v) {
-    const card = $('#hero .heros')?.children[+v];
-    card?.scrollIntoView({ behavior: 'smooth', inline: card.nextElementSibling ? 'start' : 'end', block: 'nearest' });
-  },
+  hgo(t, ev, v) { showCard(+v); },
   weds() { goTo('log', { view: 'list', cat: 'wed', wed: 'up' }); },
   events() { goTo('log', { view: 'list', cat: 'all' }); },
   table() { goTo('log', { view: 'table' }); },

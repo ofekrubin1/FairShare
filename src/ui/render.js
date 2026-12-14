@@ -24,6 +24,15 @@ addEventListener('pointercancel', release, true);
 addEventListener('blur', release);
 addEventListener('focusout', () => setTimeout(catchUp, 0), true);
 
+/** A dot was tapped: glide to that card. A redraw during the glide jumps there instead of stopping halfway. */
+let goingTo = null, goingTimer = 0;
+export function showCard(i, smooth = true) {
+  const card = $('#hero .heros')?.children[i];
+  if (!card) { goingTo = null; return; }
+  goingTo = i; clearTimeout(goingTimer); goingTimer = setTimeout(() => { goingTo = null; }, 900);
+  card.scrollIntoView({ behavior: smooth ? 'smooth' : 'instant', inline: card.nextElementSibling ? 'start' : 'end', block: 'nearest' });
+}
+
 /** The card in view (and its dot) stands out; the others are smaller and faded. */
 function markCard(cards) {
   const first = cards.children[0];
@@ -61,8 +70,11 @@ export function render() {
   const swiped = $('#hero .heros')?.scrollLeft || 0;
   $('#hero').innerHTML = tab === 'home' && s.phase === 'ready' ? (kind === 'parents' ? parentsHeroHTML() : heroHTML()) : '';
   const cards = $('#hero .heros');
-  if (cards) { cards.scrollLeft = swiped; markCard(cards); }
-  document.querySelectorAll('nav button[data-v]').forEach(btn => {
+  if (cards) { cards.scrollLeft = swiped; if (goingTo !== null) showCard(goingTo, false); markCard(cards); }
+  const tabs = [...document.querySelectorAll('nav button[data-v]')];
+  const at = tabs.findIndex(btn => btn.dataset.v === tab);
+  if (at >= 0) $('nav .tabs').style.setProperty('--i', at); // the lens glides to the current tab
+  tabs.forEach(btn => {
     btn.setAttribute('aria-current', btn.dataset.v === tab ? 'page' : 'false');
     btn.querySelector('.lb').textContent = NAV[kind][btn.dataset.v];
   });
