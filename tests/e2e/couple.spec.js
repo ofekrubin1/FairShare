@@ -1,5 +1,5 @@
 // The couple's board (two rotations): setup, the history grid, the plan, the sheet, history, settings, data.
-import { test, expect, newBoard, typeAndLeave, tab, toast, fillLatestYear, gridRow, openSheet, SAMPLE_IMPORT, THIS_YEAR, synced } from './helpers.js';
+import { test, expect, newBoard, typeAndLeave, tab, toast, fillLatestYear, gridRow, openSheet, SAMPLE_IMPORT, THIS_YEAR, synced, slideDelete } from './helpers.js';
 
 /** A couple's board named לוי / כהן, past setup. */
 async function coupleBoard(page, { history = false } = {}) {
@@ -178,8 +178,11 @@ test('the sheet: weddings, Shabbat, holidays — checks, edit, delete and undo',
   await expect(toast(page)).toHaveText('העדכון נשמר');
   const row = page.locator('#view .row', { hasText: 'נועה ואיתי כהן' });
   await row.click();
-  await sheet.locator('[data-a=del]').click();
-  await expect(toast(page)).toHaveText('נמחק');
+  await expect(sheet.locator('[data-a=del]')).toHaveCount(0); // deleting is by sliding the row
+  await sheet.locator('[data-a=close]').first().click();
+  await expect(page.locator('#view .swhint')).toHaveText('למחיקה מחליקים אירוע ימינה');
+  await slideDelete(page, row);
+  await expect(toast(page)).toHaveText('נמחק: חתונה לנועה ואיתי כהן');
   await expect(row).toHaveCount(0);
   await page.locator('#tact').click();
   await expect(row).toHaveCount(1);

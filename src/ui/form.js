@@ -76,22 +76,27 @@ function draw() {
   const parents = forParents();
   // A birthday asks whom it is for: the lists show "יום הולדת ל…" (board.title).
   const bday = F.cat === 'bday';
-  if (isNamed) h += '<label class="f" for="f-title">' + (wed ? 'של מי החתונה?' : bday ? 'למי חוגגים?' : 'מה האירוע?') + '</label><input class="in" id="f-title" value="' + esc(F.title) + '" placeholder="' + (wed ? 'למשל: נועה ואיתי' : bday ? (parents ? 'למשל: נועם, בן 5' : 'למשל: סבתא רחל, 80') : parents ? 'למשל: ארוחה לכבוד סבתא' : 'למשל: ברית לאחיין') + '">' + errorHTML('title');
+  const titleField = '<div><label class="f" for="f-title">' + (wed ? 'של מי החתונה?' : bday ? 'למי חוגגים?' : 'מה האירוע?') + '</label><input class="in" id="f-title" value="' + esc(F.title) + '" placeholder="' + (wed ? 'למשל: נועה ואיתי' : bday ? (parents ? 'למשל: נועם, בן 5' : 'למשל: סבתא רחל, 80') : parents ? 'למשל: ארוחה לכבוד סבתא' : 'למשל: ברית לאחיין') + '"></div>';
   // Two short fields share a row, so the whole sheet fits one phone screen.
   const dateField = '<div><label class="f" for="f-date">תאריך' + (isShab ? ' (יום שישי)' : '') + '</label><input class="in" type="date" id="f-date" value="' + esc(F.date) + '"></div>';
   const venueField = isNamed && !parents ? '<div><label class="f" for="f-venue">איפה? <span style="opacity:.7">(לא חובה)</span></label><input class="in" id="f-venue" value="' + esc(F.venue || '') + '" placeholder="' + (wed ? 'למשל: אולמי הגן' : 'למשל: אצל סבתא') + '"></div>' : '';
-  if (!isHol) h += (venueField ? '<div class="frow">' + dateField + venueField + '</div>' : dateField) + errorHTML('date');
+  const giftField = '<div><label class="f" for="f-gift">מתנה ₪</label><input class="in" id="f-gift" inputmode="numeric" placeholder="לא חובה" value="' + esc(F.gift) + '"></div>';
+  const pair = (a, b) => '<div class="frow">' + a + b + '</div>';
+  // A wedding: whose | where, then date | gift. Others: what, then date | where.
+  if (wed) h += pair(titleField, venueField) + errorHTML('title') + pair(dateField, giftField) + errorHTML('date');
+  else {
+    if (isNamed) h += titleField + errorHTML('title');
+    if (!isHol) h += (venueField ? pair(dateField, venueField) : dateField) + errorHTML('date');
+  }
   if (parents) h += parentsWhoHTML();
   else {
     h += hostPickerHTML();
     if (F.host === 'oth') h += '<input class="in" id="f-place" style="margin-top:10px" value="' + esc(F.place) + '" placeholder="' + (isNamed ? 'למשל: חברים מהעבודה' : 'אצל מי / איפה?') + '">';
   }
-  if (wed) {
-    const gift = '<div class="fgift"><label class="f" for="f-gift">מתנה ₪</label><input class="in" id="f-gift" inputmode="numeric" placeholder="לא חובה" value="' + esc(F.gift) + '"></div>';
-    // Whether we are coming: always asked (a new wedding starts on today's date, and it was hidden until a later date was picked).
-    h += '<label class="f">מגיעים?</label><div class="chips stat">' + WEDDING_STATUS.map(([v, n]) => chip('fst', v, F.status || 'invited', n)).join('') + '</div>' + gift;
-  }
-  h += '<div class="acts">' + (F.id ? '<button type="button" class="btn danger" data-a="del">מחיקה</button>' : '') + '<button class="btn" type="submit">שמירה</button></div></form></div>';
+  if (wed) h += '<label class="f">מגיעים?</label><div class="chips stat">' + WEDDING_STATUS.map(([v, n]) => chip('fst', v, F.status || 'invited', n)).join('') + '</div>';
+
+  // No delete here: an event is deleted by sliding its row (swipe.js), as the lists say.
+  h += '<div class="acts"><button class="btn" type="submit">שמירה</button></div></form></div>';
   const y = $('.sheet')?.scrollTop || 0;
   $('#ovl').innerHTML = h;
   $('.sheet').scrollTop = y;
@@ -120,11 +125,6 @@ export function formAction(a, v) {
     fho() { F.host = v; },
     fst() { F.status = v; },
   };
-  if (a === 'del') {
-    const old = store.board.events[F.id];
-    closeForm(); store.deleteEvent(old.id); toast('נמחק', () => store.putEvent(old));
-    return true;
-  }
   if (!handlers[a]) return false;
   read(); F.err = '';
   handlers[a]();

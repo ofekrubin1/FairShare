@@ -24,3 +24,6 @@ export function swipeRow(e) {
   return '<div class="swr"><button class="swdel" data-a="rowdel" data-id="' + esc(e.id) + '" tabindex="-1" aria-label="מחיקת ' + esc(store.board.title(e)) + '">' +
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5"/></svg></button>' + eventRow(e) + '</div>';
 }
+
+/** Above a list of rows that slide: how to delete. */
+export const swipeHint = () => store.canEdit ? '<p class="swhint">למחיקה מחליקים אירוע ימינה</p>' : '';

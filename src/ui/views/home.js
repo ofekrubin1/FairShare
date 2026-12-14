@@ -3,7 +3,7 @@ import { TODAY, byDate, dayMonth, daysBetween, fmtShort, nextFridays, yearOf } f
 import { HOLIDAY, gatheringDate, nightLabel, whenText } from '../../lib/holidays.js';
 import { store } from '../../store.js';
 import { SAMPLE_DATA, esc } from '../dom.js';
-import { swipeRow } from './rows.js';
+import { swipeHint, swipeRow } from './rows.js';
 
 /** The home screen fits a phone without scrolling much: the next holidays, a month of weekends. */
 export const WEEKENDS = 4, HOLIDAY_CARDS = 3;
@@ -90,7 +90,7 @@ export function homeHTML() {
   const events = b.list.filter(e => EVENT_KINDS.includes(e.cat) && e.date >= TODAY).sort(byDate).slice(0, 4);
   return (b.cfg.demo ? '<p class="demo">מוצגים נתוני דוגמה. אפשר למחוק אותם במסך ההגדרות.</p>' : '') +
     fillTipHTML() + weekendsHTML() +
-    '<section><div class="sh"><h3>אירועים קרובים</h3><button class="link" data-a="events">כל האירועים</button></div><div class="card">' +
+    '<section><div class="sh"><h3>אירועים קרובים</h3><button class="link" data-a="events">כל האירועים</button></div>' + (events.length ? swipeHint() : '') + '<div class="card">' +
     (events.length ? events.map(swipeRow).join('') : '<p class="note" style="margin:12px 0">אין אירועים קרובים. חתונה, יום הולדת או אירוע אחר מוסיפים בכפתור +</p>') + '</div></section>';
 }
 

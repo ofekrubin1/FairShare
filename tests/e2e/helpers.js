@@ -132,3 +132,14 @@ export async function expectNoSideScroll(page) {
   const [sw, w] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
   expect(sw, 'page width').toBeLessThanOrEqual(w);
 }
+
+/** Slides an event row right (as a finger would) and taps the delete button that shows. */
+export async function slideDelete(page, row) {
+  const box = await row.boundingBox();
+  await page.mouse.move(box.x + 60, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 160, box.y + box.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(row.locator('xpath=..')).toHaveClass(/open/);
+  await row.locator('xpath=../button[contains(@class,"swdel")]').click();
+}

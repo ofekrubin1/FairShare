@@ -30,6 +30,7 @@ section{margin-top:22px}
 .dot.p{background:transparent;border:2px dashed var(--c)}
 /* an upcoming event slides right to show a delete button (src/ui/swipe.js) */
 .card:has(.swr){overflow:hidden}
+.swhint{font-size:12.5px;color:var(--mut);margin:-2px 2px 6px}
 .swr{position:relative;overflow:hidden;margin:0 -14px;border-bottom:1px solid var(--line)}
 .swr:last-child{border-bottom:0}
 .swr>.row{position:relative;z-index:1;background:var(--card);border-bottom:0;touch-action:pan-y;transition:transform .22s ease-out;padding-inline:14px}
@@ -95,7 +96,6 @@ input.in,select.in{width:100%;font-size:16px;padding:10px 12px;min-height:46px;b
 #frm input[type=date]::-webkit-date-and-time-value{text-align:start}
 .frow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .frow>div{min-width:0}
-.fgift{max-width:calc(50% - 6px)}
 .chips.stat{flex-wrap:nowrap;gap:8px}
 #frm .chips.stat .chip{flex:1 1 0;min-width:0;text-align:center}
 .acts{display:flex;gap:10px;margin-top:22px}

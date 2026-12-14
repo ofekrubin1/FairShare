@@ -1,6 +1,6 @@
 // The hosting parents' board: family, history grid per child family, the next holiday, Friday dinners,
 // birthdays and events, history, settings and sample data.
-import { test, expect, newBoard, typeAndLeave, addKids, tab, toast, fillLatestYear, gridRow, openSheet, THIS_YEAR, synced } from './helpers.js';
+import { test, expect, newBoard, typeAndLeave, addKids, tab, toast, fillLatestYear, gridRow, openSheet, THIS_YEAR, synced, slideDelete } from './helpers.js';
 
 /** A parents' board for סבא וסבתא לוי with two child families, past setup. */
 async function parentsBoard(page, { history = false } = {}) {
@@ -137,8 +137,9 @@ test('birthdays, events and holidays in the sheet (no weddings here)', async ({ 
   await expect(row).toContainText('יואב ומיכל');
   await row.click();
   await expect(sheet.locator('h2')).toHaveText('עריכה');
-  await sheet.locator('[data-a=del]').click();
-  await expect(toast(page)).toHaveText('נמחק');
+  await sheet.locator('[data-a=close]').first().click();
+  await slideDelete(page, row);
+  await expect(toast(page)).toHaveText('נמחק: שבועות');
   await expect(row).toHaveCount(0);
   await expect(page.locator('#view [data-a=fcat][data-v=wed]')).toHaveCount(0);
 });

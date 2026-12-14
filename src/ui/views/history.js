@@ -3,7 +3,7 @@ import { TODAY, addDays, byDate, yearOf } from '../../lib/dates.js';
 import { HOLIDAYS, holidayName, rotationRows } from '../../lib/holidays.js';
 import { store } from '../../store.js';
 import { chip, esc, segmented } from '../dom.js';
-import { eventRow } from './rows.js';
+import { swipeHint, swipeRow } from './rows.js';
 
 export function historyHTML() {
   const f = store.filters;
@@ -59,9 +59,9 @@ function listHTML() {
   let out = '', y = null;
   for (const e of L) {
     if (yearOf(e.date) !== y) { if (y !== null) out += '</div>'; y = yearOf(e.date); out += '<div class="ylab">' + y + '</div><div class="card">'; }
-    out += eventRow(e);
+    out += swipeRow(e);
   }
-  return h + out + '</div>' + more;
+  return h + swipeHint() + out + '</div>' + more;
 }
 
 /** Holidays by year: what happened (solid) and what the rotation expects (dashed). */
