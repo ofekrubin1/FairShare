@@ -180,7 +180,7 @@ test('the sheet: weddings, Shabbat, holidays — checks, edit, delete and undo',
   await row.click();
   await expect(sheet.locator('[data-a=del]')).toHaveCount(0); // deleting is by sliding the row
   await sheet.locator('[data-a=close]').first().click();
-  await expect(page.locator('#view .swhint')).toHaveText('למחיקה מחליקים אירוע ימינה');
+  await expect(page.locator('#view .swhint')).toHaveText('למחיקה החליקו ימינה');
   await slideDelete(page, row);
   await expect(toast(page)).toHaveText('נמחק: חתונה לנועה ואיתי כהן');
   await expect(row).toHaveCount(0);

@@ -26,4 +26,4 @@ export function swipeRow(e) {
 }
 
 /** Above a list of rows that slide: how to delete. */
-export const swipeHint = () => store.canEdit ? '<p class="swhint">למחיקה מחליקים אירוע ימינה</p>' : '';
+export const swipeHint = () => store.canEdit ? '<p class="swhint">למחיקה החליקו ימינה</p>' : '';
