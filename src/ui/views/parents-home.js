@@ -4,7 +4,7 @@ import { TODAY, byDate, dayMonth, nextFridays, yearOf } from '../../lib/dates.js
 import { store } from '../../store.js';
 import { esc } from '../dom.js';
 import { eventRow } from './rows.js';
-import { HOLIDAY_CARDS, WEEKENDS, heroHead, nextHTML } from './home.js';
+import { HOLIDAY_CARDS, WEEKENDS, fillTipHTML, heroHead, nextHTML } from './home.js';
 
 const occData = o => 'data-k="' + o.k + '" data-n="' + o.n + '" data-d="' + o.date + '"';
 /** A child family as a small tag. state: in (coming), plan (expected to come), out (elsewhere), unk (not known). */
@@ -63,9 +63,8 @@ export function parentsHomeHTML() {
   const b = store.board;
   if (!b.kids.length) return '';
   const events = b.list.filter(e => (e.cat === 'bday' || e.cat === 'fam') && e.date >= TODAY).sort(byDate).slice(0, 4);
-  const noHistory = !b.list.some(e => e.cat === 'hol' && e.date < TODAY);
   return (b.cfg.demo ? '<p class="demo">מוצגים נתוני דוגמה. אפשר למחוק אותם במסך ההגדרות.</p>' : '') +
-    (noHistory ? '<section class="edit-only"><div class="card pad tip"><b>שהאפליקציה תדע מי מגיע</b><p class="note">מסמנים בדקה מי היה אצלכם בחגים של השנים האחרונות, והסבב של כל משפחה ממשיך משם.</p><button class="btn" data-a="setup" data-v="2">השלמת היסטוריה</button></div></section>' : '') +
+    fillTipHTML() +
     fridaysHTML() +
     '<section><div class="sh"><h3>ימי הולדת ואירועים</h3><button class="link" data-a="events">כל האירועים</button></div><div class="card">' +
     (events.length ? events.map(eventRow).join('') : '<p class="note" style="margin:12px 0">אין אירועים קרובים. מוסיפים עם +</p>') + '</div></section>';

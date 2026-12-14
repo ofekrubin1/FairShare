@@ -269,11 +269,38 @@ test('data: sample data, wipe everything, and import from the old version', asyn
   await page.locator('.sheet [data-a=wipeok]').click();
   await expect(toast(page)).toHaveText('כל הנתונים נמחקו');
   await tab(page, 'home');
-  await expect(page.locator('#view .empty h3')).toHaveText('עוד אין רישומים');
+  await expect(page.locator('#view .tip [data-a=demo]')).toBeVisible(); // nothing logged: the reminder offers sample data too
 
   await tab(page, 'set');
   await page.locator('#imp').setInputFiles(SAMPLE_IMPORT);
   await expect(toast(page)).toHaveText('יובאו 55 רישומים');
   await tab(page, 'log');
   await expect(page.locator('#view .row').first()).toBeVisible();
+});
+
+test('history can wait: skip it, a reminder on the plan opens it, and ✕ hides the reminder for good', async ({ page }) => {
+  await newBoard(page, 'kids', 'דנה');
+  await page.locator('[data-a=setup][data-v="2"]').click();
+  await expect(page.locator('table.fill')).toBeVisible();
+  await page.locator('[data-a=setupskip]').click();
+  await expect(page.locator('nav [aria-current=page]')).toHaveText('תכנון');
+  const tip = page.locator('#view .tip');
+  await expect(tip).toContainText('עוד לא סימנתם איפה הייתם בחגים האחרונים');
+  await expect(page.locator('#view .wk')).toHaveCount(4); // the plan is there anyway
+  await tip.locator('[data-a=setup]').click();
+  await expect(page.locator('table.fill')).toBeVisible();
+  await expect(page.locator('[data-a=setupskip]')).toHaveCount(0); // later, from the reminder: just סיום
+  await page.locator('[data-a=setupdone]').click();
+  await expect(tip).toBeVisible();
+  await tip.locator('[data-a=nofill]').click();
+  await expect(tip).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('#view .wk')).toHaveCount(4);
+  await expect(page.locator('#view .tip')).toHaveCount(0);
+});
+
+test('Independence Day is in the rotation by default', async ({ page }) => {
+  await coupleBoard(page);
+  await tab(page, 'set');
+  await expect(page.locator('#view select[data-rule=atz]')).not.toHaveValue('none');
 });

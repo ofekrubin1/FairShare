@@ -2,7 +2,7 @@
 import { store } from '../store.js';
 import { $ } from './dom.js';
 import { runLanding } from './landing.js';
-import { emptyHTML, heroHTML, homeHTML } from './views/home.js';
+import { heroHTML, homeHTML } from './views/home.js';
 import { parentsHeroHTML, parentsHomeHTML } from './views/parents-home.js';
 import { historyHTML } from './views/history.js';
 import { parentsSettingsHTML, settingsHTML } from './views/settings.js';
@@ -93,5 +93,5 @@ export function render() {
   if (s.phase === 'choose') { view.innerHTML = chooseHTML(); return; }
   if (tab === 'setup') { view.innerHTML = setupHTML(); return; }
   if (kind === 'parents') { view.innerHTML = tab === 'home' ? parentsHomeHTML() : tab === 'log' ? historyHTML() : parentsSettingsHTML(); return; }
-  view.innerHTML = tab === 'home' ? (b.list.length ? homeHTML() : emptyHTML()) : tab === 'log' ? historyHTML() : settingsHTML();
+  view.innerHTML = tab === 'home' ? homeHTML() : tab === 'log' ? historyHTML() : settingsHTML();
 }

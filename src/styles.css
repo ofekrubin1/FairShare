@@ -230,7 +230,10 @@ header{background:linear-gradient(180deg,light-dark(#fbefe9,#2a1f23) 0%,light-da
 .addrow{display:flex;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
 .addrow .in{flex:1;min-height:40px}
 .famrow .x{flex:none}
-.tip b{display:block;font-size:17px}.tip .note{margin:4px 0 12px}
+.tip{position:relative}.tip b{display:block;font-size:17px;padding-inline-end:34px}
+.tipx{position:absolute;top:8px;inset-inline-end:8px;width:36px;height:36px;border:0;border-radius:50%;background:none;color:var(--mut);font-size:15px;display:grid;place-items:center}
+.tipx:hover{background:var(--soft)}
+.tip .note{margin:4px 0 12px}
 
 /* ---------- filling in a board (setup steps, history grid) ---------- */
 [data-tab=setup] .fab{display:none}

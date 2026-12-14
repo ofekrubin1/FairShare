@@ -29,7 +29,9 @@ export function setupHTML() {
   const grid = b.kind === 'parents' ? parentsGridHTML(b) : kidsGridHTML(b);
   return '<div class="setup">' + steps + '<h2 class="stitle">' + (b.kind === 'parents' ? 'מי הגיע אליכם בשנים האחרונות?' : 'איפה הייתם בשנים האחרונות?') + '</h2>' + grid +
     '<p class="note">רואים כאן רק חגים שבסבב. אפשר להוסיף חגים לסבב בהגדרות.</p>' +
-    '<div class="acts"><button class="btn" data-a="setupdone">' + (isNew ? 'סיום' : 'סיום') + '</button></div></div>';
+    '<div class="acts"><button class="btn" data-a="setupdone">סיום</button></div>' +
+    // Not now: the home screen keeps a reminder to fill this in later.
+    (isNew ? '<div class="btns" style="justify-content:center"><button class="link" data-a="setupskip">דילוג, אמלא אחר כך</button></div>' : '') + '</div>';
 }
 
 function gridHTML(b, cell) {

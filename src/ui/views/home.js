@@ -88,12 +88,25 @@ export function homeHTML() {
   const b = store.board;
   const weddings = b.list.filter(e => e.cat === 'wed' && e.date >= TODAY).sort(byDate).slice(0, 3);
   return (b.cfg.demo ? '<p class="demo">מוצגים נתוני דוגמה. אפשר למחוק אותם במסך ההגדרות.</p>' : '') +
-    weekendsHTML() +
+    fillTipHTML() + weekendsHTML() +
     '<section><div class="sh"><h3>חתונות קרובות</h3><button class="link" data-a="weds">כל החתונות</button></div><div class="card">' +
     (weddings.length ? weddings.map(eventRow).join('') : '<p class="note" style="margin:12px 0">אין חתונות קרובות</p>') + '</div></section>';
 }
 
-export function emptyHTML() {
-  return '<div class="empty" style="padding-top:40px"><h3>עוד אין רישומים</h3><p>מסמנים איפה הייתם בחגים של השנים האחרונות, והסבב ממשיך משם. אפשר גם לטעון נתוני דוגמה כדי לראות איך זה נראה.</p>' +
-    '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap" class="edit-only"><button class="btn" data-a="setup" data-v="2">השלמת היסטוריה</button><button class="btn ghost" data-a="demo">טעינת נתוני דוגמה</button><button class="btn ghost" data-a="tab" data-v="set">הגדרת משפחות</button></div></div>';
+/** Few past holidays marked yet (6 or fewer): a card on the home screen that opens the history grid.
+    ✕ hides it for good on this device (per board). Viewers cannot fill it in, so they never see it. */
+const TIP_KEY = hid => 'fairshare.nofill.' + hid;
+export const FILL_ENOUGH = 6;
+export function fillTipHTML() {
+  const b = store.board;
+  if (store.readOnly) return '';
+  try { if (localStorage.getItem(TIP_KEY(store.hid))) return ''; } catch { /* private mode */ }
+  if (b.list.filter(e => e.cat === 'hol' && e.date < TODAY).length > FILL_ENOUGH) return '';
+  const parents = b.kind === 'parents', empty = !b.list.length;
+  return '<section class="edit-only"><div class="card pad tip"><button class="tipx" data-a="nofill" aria-label="לא להציג את זה יותר">✕</button>' +
+    '<b>' + (parents ? 'עוד לא סימנתם מי הגיע אליכם בחגים האחרונים' : 'עוד לא סימנתם איפה הייתם בחגים האחרונים') + '</b>' +
+    '<p class="note">' + (parents ? 'מסמנים בדקה, והסבב של כל משפחה ממשיך משם.' : 'מסמנים בדקה, והאפליקציה תדע של מי התור בכל חג.') + '</p>' +
+    '<div class="btns"><button class="btn" data-a="setup" data-v="2">מילוי החגים האחרונים</button>' +
+    (empty ? '<button class="btn ghost" data-a="demo">טעינת נתוני דוגמה</button>' : '') + '</div></div></section>';
 }
+export function hideFillTip() { try { localStorage.setItem(TIP_KEY(store.hid), '1'); } catch { /* private mode */ } }

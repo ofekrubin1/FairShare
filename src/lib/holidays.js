@@ -12,7 +12,7 @@ export const HOLIDAYS = [
   { k: 'han', n: 'חנוכה', m: 'Kislev', d: 25, r: 'none', nights: 8 },
   { k: 'pur', n: 'פורים', m: ['Adar', 'Adar II'], d: 14, r: 'none' },
   { k: 'pes', n: 'פסח', m: 'Nisan', d: 15, r: 'alt', parts: [{ l: 'ליל הסדר', fn: 'פסח · ליל הסדר', o: 0 }, { l: 'שביעי של פסח', fn: 'שביעי של פסח', o: 6 }] },
-  { k: 'atz', n: 'יום העצמאות', m: 'Iyar', d: 5, r: 'none' },
+  { k: 'atz', n: 'יום העצמאות', m: 'Iyar', d: 5, r: 'alt' },
   { k: 'shav', n: 'שבועות', m: 'Sivan', d: 6, r: 'alt' },
 ];
 export const HOLIDAY = Object.fromEntries(HOLIDAYS.map(h => [h.k, h]));

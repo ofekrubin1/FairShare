@@ -12,6 +12,7 @@ import { ROLES, shareText } from './views/settings.js';
 import { HATS } from './views/onboard.js';
 import { KIDS_CYCLE, PARENTS_CYCLE, nextIn } from './views/setup.js';
 import { showCard } from './render.js';
+import { hideFillTip } from './views/home.js';
 
 const goTo = (tab, filters) => { store.tab = tab; if (filters) Object.assign(store.filters, filters); store.saveUI(); store.changed(); scrollTop(); };
 const parents = () => store.board.kind === 'parents';
@@ -78,6 +79,8 @@ const OPEN = {
 
 /* ---------- looking around (view-only members too) ---------- */
 const VIEW = {
+  /** The reminder to fill in past holidays: ✕ = not again (on this device). */
+  nofill() { hideFillTip(); store.changed(); },
   tab(t, ev, v) { store.setup = null; goTo(v); },
   lview(t, ev, v) { store.filters.view = v; store.saveUI(); store.changed(); },
   fcat(t, ev, v) { Object.assign(store.filters, { cat: v, hol: 'all' }); store.shabbatMonths = 1; store.saveUI(); store.changed(); },
@@ -138,6 +141,8 @@ const EDIT = {
     store.setup = null;
     goTo(!from || from === 'new' || from === 'setup' ? 'home' : from);
   },
+  /** History, not now: home has a reminder (fillTipHTML) to come back to it. */
+  setupskip() { EDIT.setupdone(); },
   fill(t) { // couple: cycle where we were
     const k = t.dataset.k, n = +t.dataset.n || 1, date = t.dataset.d, b = store.board, e = b.actual(k, n, date);
     const next = nextIn(KIDS_CYCLE, e?.host);
