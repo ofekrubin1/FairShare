@@ -103,10 +103,11 @@ export function fillTipHTML() {
   try { if (localStorage.getItem(TIP_KEY(store.hid))) return ''; } catch { /* private mode */ }
   if (b.list.filter(e => e.cat === 'hol' && e.date < TODAY).length > FILL_ENOUGH) return '';
   const parents = b.kind === 'parents', empty = !b.list.length;
-  return '<section class="edit-only"><div class="card pad tip"><button class="tipx" data-a="nofill" aria-label="לא להציג את זה יותר">✕</button>' +
-    '<b>' + (parents ? 'עוד לא סימנתם מי הגיע אליכם בחגים האחרונים' : 'עוד לא סימנתם איפה הייתם בחגים האחרונים') + '</b>' +
-    '<p class="note">' + (parents ? 'מסמנים בדקה, והסבב של כל משפחה ממשיך משם.' : 'מסמנים בדקה, והאפליקציה תדע של מי התור בכל חג.') + '</p>' +
-    '<div class="btns"><button class="btn" data-a="setup" data-v="2">מילוי החגים האחרונים</button>' +
-    (empty ? '<button class="btn ghost" data-a="demo">טעינת נתוני דוגמה</button>' : '') + '</div></div></section>';
+  // One slim row: an icon, a short line (and sample data while nothing is logged), a small button, ✕.
+  return '<section class="edit-only"><div class="tip"><span class="tipi" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></span>' +
+    '<span class="tipt"><b>' + (parents ? 'מי הגיע אליכם בחגים האחרונים?' : 'איפה הייתם בחגים האחרונים?') + '</b>' +
+    (empty ? '<span>או <button class="link" data-a="demo">לטעון נתוני דוגמה</button></span>' : '<span>כדי שהסבב יידע של מי התור</span>') + '</span>' +
+    '<button class="btn sm" data-a="setup" data-v="2">למילוי</button>' +
+    '<button class="tipx" data-a="nofill" aria-label="לא להציג את זה יותר">✕</button></div></section>';
 }
 export function hideFillTip() { try { localStorage.setItem(TIP_KEY(store.hid), '1'); } catch { /* private mode */ } }

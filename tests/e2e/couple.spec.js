@@ -285,7 +285,7 @@ test('history can wait: skip it, a reminder on the plan opens it, and ✕ hides 
   await page.locator('[data-a=setupskip]').click();
   await expect(page.locator('nav [aria-current=page]')).toHaveText('תכנון');
   const tip = page.locator('#view .tip');
-  await expect(tip).toContainText('עוד לא סימנתם איפה הייתם בחגים האחרונים');
+  await expect(tip).toContainText('איפה הייתם בחגים האחרונים?');
   await expect(page.locator('#view .wk')).toHaveCount(4); // the plan is there anyway
   await tip.locator('[data-a=setup]').click();
   await expect(page.locator('table.fill')).toBeVisible();
