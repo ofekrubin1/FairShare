@@ -1,0 +1,37 @@
+// Every screen of both hats, full of sample data: nothing spills sideways, and the main parts are there.
+import { test, expect, newBoard, tab, toast, expectNoSideScroll } from './helpers.js';
+
+for (const kind of ['kids', 'parents']) {
+  test(`${kind === 'kids' ? 'couple' : 'parents'}: every screen fits`, async ({ page }) => {
+    await newBoard(page, kind);
+    await expectNoSideScroll(page);
+    await page.locator('[data-a=setup][data-v="2"]').click();
+    await expectNoSideScroll(page);
+    await page.locator('[data-a=setupdone]').click();
+    await tab(page, 'set');
+    await page.locator('#view [data-a=demo]').click();
+    await expect(toast(page)).toHaveText(/נטענו/);
+    await expectNoSideScroll(page);
+
+    await tab(page, 'home');
+    await expect(page.locator('#hero .hero h2')).toBeVisible();
+    await expectNoSideScroll(page);
+    await tab(page, 'log');
+    await expect(page.locator('#view .row').first()).toBeVisible();
+    await expectNoSideScroll(page);
+    await page.locator('#view [data-a=lview][data-v=table]').click();
+    await expect(page.locator('#view table')).toBeVisible();
+    await expectNoSideScroll(page);
+    await page.locator('#view [data-a=setup][data-v="2"]').click();
+    await expect(page.locator('table.fill')).toBeVisible();
+    await expectNoSideScroll(page);
+    // the grid is the one table that should not need sideways scrolling at all
+    const [sw, cw] = await page.locator('.setup .card.scroll').evaluate(e => [e.scrollWidth, e.clientWidth]);
+    expect(sw, 'history grid width').toBeLessThanOrEqual(cw + 1);
+    await page.locator('[data-a=setupdone]').click();
+
+    await page.locator('#fab').click();
+    await expect(page.locator('#frm')).toBeVisible();
+    await expectNoSideScroll(page);
+  });
+}

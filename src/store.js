@@ -117,9 +117,9 @@ class Store {
         update();
       },
       onError: err => {
+        if (err?.code === 'permission-denied') { this.removed(); return; } // removed from the board: expected, not a fault
         console.error(err);
-        if (err?.code === 'permission-denied') this.removed();
-        else { this.stale = true; this.changed(); }
+        this.stale = true; this.changed();
       },
     });
   }
@@ -165,10 +165,21 @@ class Store {
     this.board.events = {}; this.changed();
     try { await deleteEvents(this.hid, ids); return true; } catch (err) { this.failWrite(err); return false; }
   }
+  /** Saves part of the board's settings. A key may be a path ('rules.pes_1', 'fam.A.n'): then only that
+      one value is written, so quick changes in a row, or two people changing different settings at the
+      same moment, never undo each other. */
   putConfig(part) {
-    this.board.setConfig({ ...this.board.cfg, ...part }); this.changed();
+    const cfg = { ...this.board.cfg };
+    for (const [key, value] of Object.entries(part)) {
+      const path = key.split('.'), last = path.pop();
+      let o = cfg;
+      for (const k of path) o = o[k] = { ...(o[k] || {}) };
+      o[last] = value;
+    }
+    this.board.setConfig(cfg); this.changed();
     saveConfig(this.hid, part).catch(err => this.failWrite(err));
   }
+
 }
 
 export const store = new Store();

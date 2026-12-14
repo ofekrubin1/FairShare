@@ -9,14 +9,20 @@ import { parentsSettingsHTML, settingsHTML } from './views/settings.js';
 import { HATS, chooseHTML, onboardHTML } from './views/onboard.js';
 import { setupHTML } from './views/setup.js';
 
-/* A re-render between pressing and releasing a button would swallow the tap (it happens when a typed name
-   is saved as focus leaves the field). While a pointer is down, re-renders wait for it to come up. */
+/* Re-drawing the screen replaces its elements, so it waits while that would get in someone's way:
+   - between pressing and releasing a button (a typed name is saved as focus leaves the field, and a
+     re-draw right then would swallow the tap);
+   - while a field or a list on the screen has focus (typing, or a dropdown that is open).
+   It catches up as soon as the pointer comes up or the focus leaves. */
 let pointerDown = false, waiting = false;
+const typing = () => Boolean(document.activeElement?.closest?.('#view input, #view select, #view textarea'));
+const catchUp = () => { if (waiting && !pointerDown) { waiting = false; render(); } };
 addEventListener('pointerdown', () => { pointerDown = true; }, true);
-const release = () => { pointerDown = false; if (waiting) { waiting = false; setTimeout(render, 0); } };
+const release = () => { pointerDown = false; setTimeout(catchUp, 0); };
 addEventListener('pointerup', release, true);
 addEventListener('pointercancel', release, true);
 addEventListener('blur', release);
+addEventListener('focusout', () => setTimeout(catchUp, 0), true);
 
 const NAV = { kids: { home: 'תכנון', log: 'מה היה', set: 'הגדרות' }, parents: { home: 'אצלנו', log: 'מה היה', set: 'הגדרות' } };
 
@@ -50,7 +56,7 @@ export function render() {
   if (s.phase === 'out' || s.phase === 'boot') return;
   const view = $('#view');
   if (s.phase === 'loading') { view.innerHTML = '<p class="empty">טוען נתונים…</p>'; return; }
-  if (document.activeElement?.closest?.('#view input')) return; // don't wipe what someone is typing
+  if (typing()) { waiting = true; return; }
   if (s.phase === 'onboard') { view.innerHTML = onboardHTML(); return; }
   if (s.phase === 'choose') { view.innerHTML = chooseHTML(); return; }
   if (tab === 'setup') { view.innerHTML = setupHTML(); return; }

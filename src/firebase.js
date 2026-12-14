@@ -14,7 +14,7 @@ import {
 } from 'firebase/auth';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  doc, collection, onSnapshot, getDoc, setDoc, updateDoc, deleteDoc, deleteField, writeBatch, connectFirestoreEmulator,
+  doc, collection, onSnapshot, getDoc, setDoc, updateDoc, deleteDoc, deleteField, writeBatch, connectFirestoreEmulator, waitForPendingWrites,
 } from 'firebase/firestore';
 import { isoLocal } from './lib/dates.js';
 
@@ -40,6 +40,8 @@ if (configured && import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === 
   const host = location.hostname === 'localhost' ? '127.0.0.1' : location.hostname;
   connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
   connectFirestoreEmulator(db, host, 8080);
+  // For the end-to-end tests: resolves once every change made so far has reached the (emulated) server.
+  window.fsTest = { synced: () => waitForPendingWrites(db) };
 }
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

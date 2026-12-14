@@ -145,11 +145,12 @@ const EDIT = {
   },
 };
 
-/** The settings change for a new name or colour of a family: key = A / B (couple), hosts or a child family's id (parents). */
+/** The settings change for a new name or colour of a family: key = A / B (couple), hosts or a child family's id
+    (parents). Families and hosts change one value at a time; the children's families are one list. */
 function colorChange(key, part) {
-  const b = store.board;
-  if (!parents()) return { fam: { ...b.cfg.fam, [key]: { ...b.fam(key), ...part } } };
-  if (key === 'hosts') return { hosts: { ...b.cfg.hosts, ...part } };
+  const b = store.board, only = prefix => Object.fromEntries(Object.entries(part).map(([f, v]) => [prefix + f, v]));
+  if (!parents()) return only('fam.' + key + '.');
+  if (key === 'hosts') return only('hosts.');
   return { kids: b.kids.map(k => k.id === key ? { ...k, ...part } : k) };
 }
 const currentName = key => parents() ? (key === 'hosts' ? store.board.cfg.hosts.n : store.board.kid(key)?.n) : store.board.fam(key).n;
@@ -161,7 +162,7 @@ async function join(code) {
     store.pickBoard(r.hid);
     toast('הצטרפת! מנהל הלוח יכול לתת לך הרשאת עריכה');
   } catch (e) {
-    console.error(e);
+    if (e.message !== 'bad-code') console.error(e); // a mistyped code is the person's, not the app's
     er.hidden = false;
     er.textContent = e.message === 'bad-code' ? 'הקוד לא נכון. בדקו אותו ונסו שוב.' : 'ההצטרפות נכשלה. אם כבר הצטרפת ללוח הזה בעבר, בקשו מהמנהל להסיר אותך ולהצטרף מחדש.';
   }
@@ -205,13 +206,14 @@ export function listen() {
   });
 
   document.addEventListener('change', ev => {
-    const t = ev.target, b = store.board;
+    const t = ev.target;
+    if (t.tagName === 'SELECT') t.blur(); // a choice is made: let the screen update (it waits while a field has focus)
     if (t.id === 'fhol') { store.filters.hol = t.value; store.saveUI(); store.changed(); return; }
     if (t.id === 'f-date') { formDateChanged(); return; }
     if (t.id === 'imp' && t.files?.[0]) { importBackup(t.files[0]); t.value = ''; return; }
-    if (t.dataset.rule) { store.putConfig({ rules: { ...b.cfg.rules, [t.dataset.rule]: t.value } }); return; }
+    if (t.dataset.rule) { store.putConfig({ ['rules.' + t.dataset.rule]: t.value }); return; }
     if (t.dataset.hann) { store.putConfig({ hanN: +t.value }); return; }
-    if (t.dataset.role) { const id = t.dataset.role; t.blur(); setRole(store.hid, id, t.value).then(() => toast('ההרשאה עודכנה')).catch(e => store.failWrite(e)); return; }
+    if (t.dataset.role) { const id = t.dataset.role; setRole(store.hid, id, t.value).then(() => toast('ההרשאה עודכנה')).catch(e => store.failWrite(e)); return; }
     const m = t.id?.match(/^fn-(.+)$/); // a family's name
     if (m) {
       const name = t.value.trim();
