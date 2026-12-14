@@ -321,3 +321,17 @@ test('sample data on the test server: in settings even with data, asking before 
   await expect(toast(page)).toHaveText(/נטענו \d+ רישומים לדוגמה/);
   await expect(page.locator('#view [data-a=demo]')).toBeVisible(); // still there for another go
 });
+
+test('a birthday asks whom it is for, and the plan says "יום הולדת ל…"', async ({ page }) => {
+  await coupleBoard(page);
+  await page.locator('#fab').click();
+  const sheet = page.locator('#frm');
+  await sheet.locator('[data-a=fc][data-v=bday]').click();
+  await expect(sheet.locator('label[for=f-title]')).toHaveText('למי חוגגים?');
+  await sheet.locator('#f-title').fill('סבתא רחל');
+  await sheet.locator('#f-date').fill(`${THIS_YEAR + 1}-02-10`);
+  await sheet.locator('[data-a=fho][data-v=A]').click();
+  await sheet.locator('button[type=submit]').click();
+  await expect(toast(page)).toHaveText('נשמר: יום הולדת לסבתא רחל');
+  await expect(page.locator('#view section', { hasText: 'אירועים קרובים' }).locator('.row')).toContainText('יום הולדת לסבתא רחל');
+});

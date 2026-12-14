@@ -69,10 +69,10 @@ export async function typeAndLeave(page, selector, value) {
 /** Parents, setup step 1 or settings: adds child families by name. */
 export async function addKids(page, ...names) {
   for (const n of names) {
-    const before = await page.locator('#view .famrow').count();
     await page.locator('#kid-name').fill(n);
     await page.locator('#kidf button[type=submit]').click();
-    await expect(page.locator('#view .famrow')).toHaveCount(before + 1);
+    // the new family's row (its name is the value of an input): wait for that, not a row count read too early
+    await expect.poll(() => page.locator('#view .famrow input').evaluateAll((els, n) => els.some(e => e.value === n), n)).toBe(true);
   }
 }
 

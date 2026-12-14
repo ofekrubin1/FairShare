@@ -112,16 +112,17 @@ test('birthdays, events and holidays in the sheet (no weddings here)', async ({ 
 
   await sheet.locator('[data-a=fc][data-v=bday]').click();
   await save.click();
-  await expect(sheet.locator('.err')).toHaveText('כתבו שם לאירוע');
-  await sheet.locator('#f-title').fill('יום הולדת 5 לנועם');
+  await expect(sheet.locator('label[for=f-title]')).toHaveText('למי חוגגים?');
+  await expect(sheet.locator('.err')).toHaveText('כתבו למי חוגגים');
+  await sheet.locator('#f-title').fill('נועם, בן 5');
   await sheet.locator('#f-date').fill(`${THIS_YEAR + 1}-01-20`);
   await expect(sheet.locator('[data-a=fho][data-v=home]')).toHaveAttribute('aria-pressed', 'true');
   await sheet.locator('[data-a=fho][data-v=oth]').click();
   await sheet.locator('#f-place').fill('אצל דנה ורון');
   await sheet.locator('[data-a=fg]').first().click();
   await save.click();
-  await expect(toast(page)).toHaveText('נשמר: יום הולדת 5 לנועם');
-  await expect(page.locator('#view')).toContainText('יום הולדת 5 לנועם');
+  await expect(toast(page)).toHaveText('נשמר: יום הולדת לנועם, בן 5');
+  await expect(page.locator('#view')).toContainText('יום הולדת לנועם, בן 5');
 
   // a holiday: whoever is not marked was at the in-laws
   await openSheet(page);

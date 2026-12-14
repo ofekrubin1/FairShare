@@ -32,7 +32,7 @@ export function closeForm() { F = null; closeSheet(); }
 const ERRORS = { title: 'כתבו שם לאירוע', date: 'בחרו תאריך', fri: 'זה לא יום שישי. לשבת בוחרים את יום שישי של אותו סוף שבוע' };
 function errorHTML(field) {
   if (F.err !== field && !(field === 'date' && F.err === 'fri')) return '';
-  const msg = F.err === 'host' ? (named() ? 'בחרו מאיזה צד' : 'בחרו איפה הייתם') : ERRORS[F.err];
+  const msg = F.err === 'host' ? (named() ? 'בחרו מאיזה צד' : 'בחרו איפה הייתם') : F.err === 'title' && F.cat === 'bday' ? 'כתבו למי חוגגים' : ERRORS[F.err];
   return '<p class="err">' + msg + '</p>';
 }
 
@@ -73,8 +73,9 @@ function draw() {
     else if (!F.id && !F.host) { const p = b.predict(F.hol, F.n || 1, F.date); if (p?.h) h += '<p class="note">לפי הסבב: ' + esc(b.atName(p.h)) + '</p>'; }
   }
   const parents = forParents();
-  const bday = parents && F.cat === 'bday';
-  if (isNamed) h += '<label class="f" for="f-title">' + (wed ? 'של מי החתונה?' : bday ? 'של מי יום ההולדת?' : 'מה האירוע?') + '</label><input class="in" id="f-title" value="' + esc(F.title) + '" placeholder="' + (wed ? 'למשל: נועה ואיתי' : bday ? 'למשל: נועם בן 5' : parents ? 'למשל: ארוחה לכבוד סבתא' : 'למשל: ברית לאחיין') + '">' + errorHTML('title');
+  // A birthday asks whom it is for: the lists show "יום הולדת ל…" (board.title).
+  const bday = F.cat === 'bday';
+  if (isNamed) h += '<label class="f" for="f-title">' + (wed ? 'של מי החתונה?' : bday ? 'למי חוגגים?' : 'מה האירוע?') + '</label><input class="in" id="f-title" value="' + esc(F.title) + '" placeholder="' + (wed ? 'למשל: נועה ואיתי' : bday ? (parents ? 'למשל: נועם, בן 5' : 'למשל: סבתא רחל, 80') : parents ? 'למשל: ארוחה לכבוד סבתא' : 'למשל: ברית לאחיין') + '">' + errorHTML('title');
   if (!isHol) h += '<label class="f" for="f-date">תאריך' + (isShab ? ' (יום שישי)' : '') + '</label><input class="in" type="date" id="f-date" value="' + esc(F.date) + '">' + errorHTML('date');
   if (isNamed && !parents) h += '<label class="f" for="f-venue">' + (wed ? 'איפה החתונה?' : 'איפה האירוע?') + ' <span style="opacity:.7">(לא חובה)</span></label><input class="in" id="f-venue" value="' + esc(F.venue || '') + '" placeholder="' + (wed ? 'למשל: אולמי הגן, ראשון לציון' : 'למשל: בבית של סבתא') + '">';
   if (parents) h += parentsWhoHTML();
