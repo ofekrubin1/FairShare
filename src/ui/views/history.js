@@ -58,10 +58,10 @@ function listHTML() {
   }
   let out = '', y = null;
   for (const e of L) {
-    if (yearOf(e.date) !== y) { if (y !== null) out += '</div>'; y = yearOf(e.date); out += '<div class="ylab">' + y + '</div><div class="card">'; }
+    if (yearOf(e.date) !== y) { if (y !== null) out += '</div>'; y = yearOf(e.date); out += '<div class="ylab"><span>' + y + '</span>' + (out ? '' : swipeHint('span')) + '</div><div class="card">'; }
     out += swipeRow(e);
   }
-  return h + swipeHint() + out + '</div>' + more;
+  return h + out + '</div>' + more;
 }
 
 /** Holidays by year: what happened (solid) and what the rotation expects (dashed). */
