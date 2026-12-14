@@ -72,8 +72,8 @@ const VIEW = {
   shmore() { store.shabbatMonths += 3; store.changed(); },
   fwed(t, ev, v) { store.filters.wed = v; store.saveUI(); store.changed(); },
   ffam(t, ev, v) { store.filters.fam = v; store.shabbatMonths = 1; store.saveUI(); store.changed(); },
-  /** The tiles of the next holidays: show that one's card. */
-  hgo(t, ev, v) { store.nextPick = +v; store.changed(); },
+  /** The dots under the holiday cards: show that card. */
+  hgo(t, ev, v) { $('#hero .heros')?.children[+v]?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' }); },
   weds() { goTo('log', { view: 'list', cat: 'wed', wed: 'up' }); },
   events() { goTo('log', { view: 'list', cat: 'all' }); },
   table() { goTo('log', { view: 'table' }); },

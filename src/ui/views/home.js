@@ -10,17 +10,13 @@ export const WEEKENDS = 4, HOLIDAY_CARDS = 4;
 
 const occData = o => 'data-k="' + o.k + '" data-n="' + o.n + '" data-d="' + o.date + '"';
 
-/** The next holidays in the rotation: a row of small tiles (what, when, who) and the big card of the one picked.
-    tile(o) = [inner HTML, colour, who is planned (solid) or expected (dashed)]; card(o, i) = the big card. */
-export function nextHTML(next, tile, card) {
-  if (next.length < 2) return card(next[0], 0);
-  const i = Math.min(store.nextPick || 0, next.length - 1);
+/** The next holidays in the rotation as compact cards to swipe: the card in view stands out, the next one
+    peeks in smaller, and a dot per card shows where you are. card(o, i, compact) = one card. */
+export function nextHTML(next, card) {
+  if (next.length < 2) return card(next[0], 0, false);
   return '<div class="nexthd"><span>החגים הבאים</span><button class="link" data-a="table">טבלת כל השנים</button></div>' +
-    '<div class="nexts" role="tablist" aria-label="החגים הבאים">' + next.map((o, j) => {
-      const [inner, color, done] = tile(o), h = HOLIDAY[o.k];
-      return '<button class="nx" role="tab" data-a="hgo" data-v="' + j + '" aria-selected="' + (i === j) + '" style="--c:' + color + '">' +
-        '<b>' + h.n + '</b><span>' + (h.parts ? nightLabel(o.k, o.n) : fmtShort(gatheringDate(o.k, o.date))) + '</span><em><i class="' + (done ? '' : 'p') + '"></i>' + inner + '</em></button>';
-    }).join('') + '</div>' + card(next[i], i);
+    '<div class="heros">' + next.map((o, i) => card(o, i, true)).join('') + '</div>' +
+    '<div class="hdots">' + next.map((o, i) => '<button data-a="hgo" data-v="' + i + '" aria-label="' + esc(HOLIDAY[o.k].n) + ', חג ' + (i + 1) + ' מתוך ' + next.length + '"' + (i ? '' : ' class="on"') + '></button>').join('') + '</div>';
 }
 
 /** The card's title: the holiday, and which evening when it has several (each evening rotates on its own). */
@@ -39,15 +35,11 @@ export function countdownHTML(o) {
 export function heroHTML() {
   const b = store.board, next = b.tracked(TODAY).slice(0, HOLIDAY_CARDS);
   if (!next.length) return '<div class="hero"><small>אין חגים בסבב בשנה הקרובה</small></div>';
-  return nextHTML(next, kidsTile, heroCard);
+  return nextHTML(next, heroCard);
 }
 
-function kidsTile(o) {
-  const b = store.board, st = b.status(o);
-  return [st?.h ? esc(b.hostLabel(st.h, st.e)) : 'עוד לא ידוע', st?.h ? b.hostColor(st.h) : 'var(--mut)', Boolean(st?.done)];
-}
-
-function heroCard(o, i) {
+/** compact: in the row of cards, without the past years (the table has them). */
+function heroCard(o, i, compact) {
   const b = store.board, st = b.status(o);
 
   const past = b.occ.filter(x => x.k === o.k && x.n === o.n && x.date < o.date).slice(-4);
@@ -61,11 +53,11 @@ function heroCard(o, i) {
   else if (st?.h) btns = '<button class="btn edit-only" data-a="confirm" ' + occData(o) + ' data-h="' + st.h + '">לאשר: ' + esc(b.atName(st.h)) + '</button><button class="btn ghost edit-only" data-a="occ" ' + occData(o) + '>שינוי</button>';
   else btns = '<button class="btn edit-only" data-a="occ" ' + occData(o) + '>לבחור איפה נהיה</button>';
 
-  return '<div class="hero" style="--c:' + (st?.h ? b.hostColor(st.h) : 'var(--acc)') + '">' + heroHead(o, i) +
+  return '<div class="hero' + (compact && !i ? ' on' : '') + '" style="--c:' + (st?.h ? b.hostColor(st.h) : 'var(--acc)') + '">' + heroHead(o, i) +
     '<div class="hbox"><div class="hlab">' + (st?.done ? 'התכנון שנקבע' : 'לפי הסבב') + '</div>' +
     '<div class="host"><i></i>' + (st?.h ? esc(b.atName(st.h, st.e)) : 'עוד לא ידוע') + '</div>' +
     (st?.done ? '' : '<div class="why">' + esc(st?.why || '') + '</div>') + '</div>' +
-    (past.some(x => b.actual(x.k, x.n, x.date)) ? '<div class="hlab">בשנים הקודמות</div><div class="strip">' + strip + '</div>' : '') +
+    (!compact && past.some(x => b.actual(x.k, x.n, x.date)) ? '<div class="hlab">בשנים הקודמות</div><div class="strip">' + strip + '</div>' : '') +
     '<div class="hbtns">' + btns + '</div></div>';
 }
 

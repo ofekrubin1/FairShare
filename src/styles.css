@@ -309,19 +309,17 @@ body[data-tab=setup] nav{display:none}
 .mi:hover,.mi:focus-visible{background:var(--soft)}
 .mi.dz{color:#c62828}
 
-/* ---------- home: the next holidays as small tiles, and the big card of the one picked ---------- */
+/* ---------- home: the next holidays as compact cards to swipe ---------- */
 .nexthd{display:flex;align-items:center;justify-content:space-between;margin-top:10px}
 .nexthd span{font-size:14px;font-weight:600;color:var(--mut)}
 .nexthd .link{font-size:14px;min-height:34px}
-.nexts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:2px}
-.nx{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:8px 7px 9px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);text-align:start;min-width:0;transition:border-color .2s,background .2s}
-.nx b{font-size:14px;letter-spacing:-.2px;font-weight:600;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nx span{font-size:11.5px;color:var(--mut);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nx em{display:flex;align-items:center;gap:5px;margin-top:4px;max-width:100%;font-style:normal;font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden}
-.nx em i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--c)}
-.nx em i.p{background:transparent;border:1.5px dashed var(--c)}
-.nx[aria-selected=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,var(--card));box-shadow:0 6px 16px -10px var(--c)}
-.nexts+.hero{margin-top:10px}
+.heros{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:6px 16px 16px;scroll-padding-inline:16px;scrollbar-width:none;overscroll-behavior-x:contain}
+.heros::-webkit-scrollbar{display:none}
+#hero .heros>.hero{flex:0 0 84%;margin:0;scroll-snap-align:start;transition:transform .3s ease,opacity .3s ease;transform-origin:50% 50%}
+#hero .heros>.hero:not(.on){transform:scale(.94);opacity:.6}
+.hdots{display:flex;justify-content:center;margin-top:-6px}
+.hdots button{width:20px;height:20px;border:6px solid transparent;border-radius:99px;background:var(--line);background-clip:padding-box;padding:0;transition:width .25s,background-color .25s}
+.hdots button.on{width:34px;background-color:var(--acc)}
 .hero h2 .part{display:inline-block;vertical-align:middle;margin-inline-start:10px;font:500 14px/1 Rubik,sans-serif;padding:6px 11px;border-radius:99px;background:color-mix(in srgb,var(--c) 14%,var(--card));border:1px solid color-mix(in srgb,var(--c) 35%,transparent);color:var(--ink);white-space:nowrap}
 
 /* ---------- history: filter by family ---------- */

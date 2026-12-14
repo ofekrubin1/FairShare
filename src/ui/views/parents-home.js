@@ -18,17 +18,10 @@ export function parentsHeroHTML() {
   }
   const next = b.tracked(TODAY).slice(0, HOLIDAY_CARDS);
   if (!next.length) return '<div class="hero"><small>אין חגים בסבב בשנה הקרובה</small></div>';
-  return nextHTML(next, parentsTile, parentsCard);
+  return nextHTML(next, parentsCard);
 }
 
-/** "2 מתוך 3": how many child families come (or are expected). */
-function parentsTile(o) {
-  const s = store.board.status(o);
-  const text = s.unknown.length === s.kids.length && !s.done ? 'עוד לא ידוע' : s.coming.length + ' מתוך ' + s.kids.length;
-  return [text, store.board.cfg.hosts.c, s.done];
-}
-
-function parentsCard(o, i) {
+function parentsCard(o, i, compact) {
   const b = store.board, c = b.cfg.hosts.c, s = b.status(o);
   const head = !s.coming.length ? (s.unknown.length === s.kids.length ? 'עוד לא ידוע' : 'אף אחד מהילדים')
     : s.coming.length === s.kids.length ? 'כל הילדים אצלנו' : s.coming.length + ' מתוך ' + s.kids.length + ' משפחות אצלנו';
@@ -40,7 +33,7 @@ function parentsCard(o, i) {
   else if (s.coming.length || s.away.length) btns = '<button class="btn edit-only" data-a="pconfirm" ' + occData(o) + '>לאשר את הרשימה</button><button class="btn ghost edit-only" data-a="occ" ' + occData(o) + '>עריכה</button>';
   else btns = '<button class="btn edit-only" data-a="occ" ' + occData(o) + '>לסמן מי מגיע</button>';
 
-  return '<div class="hero" style="--c:' + c + '">' + heroHead(o, i) +
+  return '<div class="hero' + (compact && !i ? ' on' : '') + '" style="--c:' + c + '">' + heroHead(o, i) +
     '<div class="hbox"><div class="hlab">' + (s.done ? 'מה שנקבע' : 'לפי הסבב') + '</div><div class="host"><i></i>' + head + '</div>' + (why ? '<div class="why">' + esc(why) + '</div>' : '') + '</div>' +
     group(s.done ? 'מגיעים' : 'צפויים להגיע', s.coming, x => x.done ? 'in' : 'plan') +
     group('אצל המחותנים', s.away, () => 'out') +
