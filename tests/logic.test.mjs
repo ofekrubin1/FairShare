@@ -75,3 +75,49 @@ test('events: old shapes and backups', () => {
   const list = eventsFromBackup([{ id: 'a/b', cat: 'shab', date: '2026-01-02', host: 'A', junk: 1 }, { id: 'x', cat: 'nope', date: '2026-01-02' }, { id: 'y', cat: 'shab', date: 'bad' }]);
   assert.deepEqual(list, [{ id: 'a_b', cat: 'shab', date: '2026-01-02', host: 'A' }]);
 });
+
+/* ---------- the hosting parents' board ---------- */
+import { ParentsBoard } from '../src/lib/parents-board.js';
+import { boardFor, kindOf } from '../src/lib/boards.js';
+
+const KIDS = [{ id: 'g1', n: 'דנה ורון' }, { id: 'g2', n: 'יואב ומיכל' }];
+const parents = (events, cfg = {}) => new ParentsBoard({ kids: KIDS, ...cfg }, Object.fromEntries(events.map(e => [e.id, e])), OCC);
+const visit = (id, k, n, date, guests, away = []) => ({ id, cat: 'hol', hol: k, n, date, guests, away });
+
+test('parents board: each child family alternates on its own', () => {
+  const p25 = first('pes', 1, 2025), p26 = first('pes', 1, 2026), p27 = first('pes', 1, 2027);
+  const b = parents([visit('e1', 'pes', 1, p25.date, ['g1'], ['g2'])]);
+  assert.equal(b.guest('g1', 'pes', 1, p26.date).side, 'out');
+  assert.equal(b.guest('g2', 'pes', 1, p26.date).side, 'in');
+  assert.equal(b.guest('g2', 'pes', 1, p27.date).side, 'out');
+  assert.match(b.guest('g1', 'pes', 1, p26.date).why, /2025 היו אצלנו/);
+  const s = b.status(p26);
+  assert.deepEqual(s.coming.map(x => x.kid.id), ['g2']);
+  assert.deepEqual(s.away.map(x => x.kid.id), ['g1']);
+  assert.equal(s.done, false);
+  assert.equal(b.summary(p26).text, 'אצלנו: יואב ומיכל');
+  assert.equal(b.status(p25).done, true);
+});
+
+test('parents board: rules, logged records and unknowns', () => {
+  const p26 = first('pes', 1, 2026), shav = first('shav', 1, 2026);
+  assert.equal(parents([], { rules: { pes_1: 'all' } }).guest('g1', 'pes', 1, p26.date).side, 'in');
+  assert.equal(parents([]).guest('g1', 'pur', 1, first('pur', 1, 2026).date).none, true);
+  assert.equal(parents([]).guest('g1', 'shav', 1, shav.date).side, null);              // no history yet
+  const logged = parents([visit('e1', 'shav', 1, shav.date, [], ['g1'])]);
+  assert.deepEqual(logged.guest('g1', 'shav', 1, shav.date), { side: 'out', done: true });
+  assert.equal(logged.guest('g2', 'shav', 1, shav.date).side, null);                    // not in that record
+  assert.equal(logged.describe(logged.events.e1).who, 'אף אחד מהילדים');
+});
+
+test('parents board: settings, Friday dinners and board kinds', () => {
+  const b = parents([{ id: 's1', cat: 'shab', date: '2026-12-04', guests: ['g1', 'g2'] }, { id: 's2', cat: 'shab', date: '2026-12-11', guests: ['g1'] }]);
+  assert.deepEqual(b.fridayCounts(2026, '2026-12-31'), { g1: 2, g2: 1 });
+  assert.equal(b.kids[0].c !== undefined, true);
+  assert.ok(!b.kids.map(k => k.c).includes(b.nextColor()));
+  assert.ok(!b.categories.some(c => c.k === 'wed'));
+  assert.equal(kindOf({}), 'kids');
+  assert.equal(kindOf({ kind: 'parents' }), 'parents');
+  assert.ok(boardFor('parents', {}) instanceof ParentsBoard);
+  assert.ok(boardFor(undefined, {}) instanceof KidsBoard);
+});

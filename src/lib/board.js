@@ -2,7 +2,7 @@
 // Board holds what every kind of board shares; KidsBoard is the couple who rotates between two families.
 import { TODAY, addDays, yearOf } from './dates.js';
 import { HOLIDAY, buildOccurrences, holidayName, onGatheringCandle, partOf } from './holidays.js';
-import { CATEGORY_NAME } from './events.js';
+import { CATEGORIES, CATEGORY_NAME } from './events.js';
 import { predictAlternating, sameOccurrence } from './rotation.js';
 
 export const COLORS = ['#2563eb', '#e8731a', '#0f9d8a', '#c0347a', '#7c4dcc', '#b8860b'];
@@ -74,6 +74,8 @@ export class KidsBoard extends Board {
   }
 
   get kind() { return 'kids'; }
+  get categories() { return CATEGORIES; }
+  get label() { return this.short('A') + ' · ' + this.short('B'); }
   fam(h) { return this.cfg.fam?.[h] || KidsBoard.defaults().fam[h]; }
   /** "משפחת כהן" -> "כהן" */
   short(h) { return this.fam(h).n.replace(/^משפחת\s+/, ''); }
@@ -93,6 +95,18 @@ export class KidsBoard extends Board {
     const p = predictAlternating(records, this.occDates(k, n), date, otherFamily);
     if (!p) return { h: null, why: 'אין עדיין היסטוריה לחג הזה' };
     return { h: p.side, why: 'ב־' + yearOf(p.from.date) + ' הייתם אצל ' + this.fam(p.from.side).n };
+  }
+
+  /** A holiday occurrence in one line, for lists. */
+  summary(o) {
+    const s = this.status(o) || { h: null, done: false, none: true };
+    return { text: s.h ? this.atName(s.h, s.e) : s.none ? 'עוד לא נקבע' : 'עוד לא ידוע', color: this.hostColor(s.h), state: s.done ? 'done' : s.none ? 'none' : 'expected' };
+  }
+
+  /** Who and where, for one logged event. */
+  describe(e) {
+    const who = e.cat === 'hol' || e.cat === 'shab' ? this.atName(e.host, e) : e.host === 'oth' ? this.hostName('oth', e) : 'צד ' + this.hostName(e.host, e);
+    return { who, color: this.hostColor(e.host) };
   }
 
   /** What is known about an occurrence: logged ({ h, e, done: true }), predicted ({ h, why, done: false }) or null. */

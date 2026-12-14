@@ -2,8 +2,10 @@
 import { fmt } from '../../lib/dates.js';
 import { ORDINALS, holidayName, rotationRows } from '../../lib/holidays.js';
 import { COLORS } from '../../lib/board.js';
+import { PARENT_RULES } from '../../lib/parents-board.js';
 import { store } from '../../store.js';
 import { esc } from '../dom.js';
+import { HATS } from './onboard.js';
 
 export const ROLES = { admin: 'מנהל', edit: 'עריכה', view: 'צפייה בלבד' };
 const KIDS_RULES = [['alt', 'מתחלף כל שנה'], ['A', 'תמיד אצל א׳'], ['B', 'תמיד אצל ב׳'], ['none', 'לא בסבב']];
@@ -11,21 +13,25 @@ const KIDS_RULES = [['alt', 'מתחלף כל שנה'], ['A', 'תמיד אצל א
 const disabled = () => store.readOnly ? ' disabled' : '';
 
 export function shareText() {
-  return 'הצטרפות ל־FairShare של המשפחה שלנו, כדי לראות איפה אנחנו בכל חג ואירוע.\nקוד הצטרפות: ' + store.board.cfg.code + '\n' + location.origin;
+  const b = store.board;
+  const what = b.kind === 'parents' ? 'של ' + b.label + ', כדי לראות מי מגיע לחגים, לשבתות ולאירועים.' : 'של המשפחה שלנו, כדי לראות איפה אנחנו בכל חג ואירוע.';
+  return 'הצטרפות ל־FairShare ' + what + '\nקוד הצטרפות: ' + b.cfg.code + '\n' + location.origin;
 }
 
 export function accountHTML() {
   const u = store.authUser || {};
   return '<section><div class="acct card"><span class="av">' + esc((u.displayName || u.email || '?').trim()[0] || '?') + '</span>' +
     '<span class="nm">' + esc(u.displayName || '') + '<span>' + esc(u.email || '') + ' · ' + esc(ROLES[store.role] || '') + '</span></span>' +
-    '<button class="link" data-a="logout">התנתקות</button></div></section>';
+    '<button class="link" data-a="logout">התנתקות</button></div>' +
+    '<div class="hatline">כובע: <b>' + HATS[store.board.kind].name + '</b>' + (store.hasManyBoards ? '<button class="link" data-a="hats">החלפה</button>' : '') +
+    '<button class="link" data-a="addboard">' + (store.board.kind === 'parents' ? 'גם זוג עם סבבים? לוח נוסף' : 'גם הורים מארחים? לוח נוסף') + '</button></div></section>';
 }
 
 /** A name field with one colour dot that opens a palette. key = the colour/name owner (A, B, …). */
-export function colorNameRow(key, name, color, label) {
+export function colorNameRow(key, name, color, label, extra = '') {
   const open = store.colorOpen === key && !store.readOnly;
   return '<div class="famrow"><button class="cdot" style="--c:' + color + '" data-a="colopen" data-v="' + key + '" aria-label="צבע של ' + esc(name) + '" aria-expanded="' + (store.colorOpen === key) + '"' + disabled() + '></button>' +
-    '<input class="in" id="fn-' + key + '" value="' + esc(name) + '" aria-label="' + label + '"' + disabled() + '></div>' +
+    '<input class="in" id="fn-' + key + '" value="' + esc(name) + '" aria-label="' + label + '"' + disabled() + '>' + extra + '</div>' +
     (open ? '<div class="swpop">' + COLORS.map(c => '<button style="--c:' + c + '" aria-label="צבע" aria-pressed="' + (color === c) + '" data-a="col" data-h="' + key + '" data-v="' + c + '"></button>').join('') + '</div>' : '');
 }
 
@@ -76,8 +82,9 @@ export function sharingHTML() {
 
 export function dataLinksHTML() {
   const links = [
+    '<button class="link" data-a="setup" data-v="2">השלמת היסטוריה</button>',
     store.board.list.length ? '' : '<button class="link" data-a="demo">טעינת נתוני דוגמה</button>',
-    store.isAdmin ? '<label class="link" tabindex="0">ייבוא מהגרסה הקודמת<input type="file" id="imp" accept=".json,application/json" hidden></label>' : '',
+    store.isAdmin && store.board.kind === 'kids' ? '<label class="link" tabindex="0">ייבוא מהגרסה הקודמת<input type="file" id="imp" accept=".json,application/json" hidden></label>' : '',
     store.isAdmin ? '<button class="link dz" data-a="wipe">מחיקת כל הנתונים</button>' : '',
   ].filter(Boolean);
   return '<div class="foot edit-only">' + links.join('<span aria-hidden="true">·</span>') + '</div>';
@@ -90,4 +97,20 @@ export function settingsHTML() {
     '<section><div class="sh"><h3>שתי המשפחות</h3></div><div class="card">' +
     colorNameRow('A', b.fam('A').n, b.fam('A').c, 'שם המשפחה') + colorNameRow('B', b.fam('B').n, b.fam('B').c, 'שם המשפחה') + '</div></section>' +
     rotationHTML(rules) + sharingHTML() + dataLinksHTML();
+}
+
+/** The parents' children's families: rename, recolour, remove, add. */
+export function kidsListHTML() {
+  const b = store.board;
+  const rows = b.kids.map(k => colorNameRow(k.id, k.n, k.c, 'שם המשפחה', store.readOnly ? '' : '<button class="x" data-a="rmkid" data-id="' + esc(k.id) + '" aria-label="הסרת ' + esc(k.n) + '">✕</button>')).join('');
+  return '<section><div class="sh"><h3>המשפחות של הילדים</h3></div><div class="card">' + (rows || '<p class="note" style="margin:12px 0">עוד אין משפחות</p>') +
+    '<form id="kidf" class="addrow edit-only"><input class="in" id="kid-name" placeholder="למשל: דנה ורון" aria-label="משפחה חדשה" autocomplete="off"><button class="btn sm" type="submit">הוספה</button></form></div>' +
+    '<p class="note">כל ילד/ה עם בן/בת הזוג הם משפחה אחת: בכל חג הם אצלכם או אצל המחותנים.</p></section>';
+}
+
+export function parentsSettingsHTML() {
+  const b = store.board;
+  return accountHTML() +
+    '<section><div class="sh"><h3>אנחנו</h3></div><div class="card">' + colorNameRow('hosts', b.cfg.hosts.n, b.cfg.hosts.c, 'השם שלנו') + '</div></section>' +
+    kidsListHTML() + rotationHTML(PARENT_RULES) + sharingHTML() + dataLinksHTML();
 }

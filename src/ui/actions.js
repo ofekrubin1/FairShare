@@ -2,16 +2,29 @@
 import { configured, login, logout, createHousehold, joinWithCode, setRole, removeMember, rotateCode } from '../firebase.js';
 import { TODAY } from '../lib/dates.js';
 import { KidsBoard } from '../lib/board.js';
-import { eventsFromBackup, newEvent } from '../lib/events.js';
-import { kidsDemo } from '../lib/demo.js';
+import { KINDS } from '../lib/boards.js';
+import { eventsFromBackup, newEvent, newId } from '../lib/events.js';
+import { kidsDemo, parentsDemo } from '../lib/demo.js';
 import { store } from '../store.js';
-import { $, closeSheet, scrollTop, showSheet, toast } from './dom.js';
+import { $, closeSheet, esc, scrollTop, showSheet, toast } from './dom.js';
 import { closeForm, formAction, formDateChanged, openForm, openOccurrence, submitForm } from './form.js';
 import { shareText } from './views/settings.js';
+import { KIDS_CYCLE, PARENTS_CYCLE, nextIn } from './views/setup.js';
 
 const goTo = (tab, filters) => { store.tab = tab; if (filters) Object.assign(store.filters, filters); store.saveUI(); store.changed(); scrollTop(); };
+const parents = () => store.board.kind === 'parents';
 
-/* ---------- allowed to everyone, even before joining a board ---------- */
+/** Parents: put one child family at one holiday occurrence ('in', 'out' or '' to clear). */
+function setKidAt(k, n, date, id, side) {
+  const b = store.board, e = b.actual(k, n, date);
+  const guests = (e?.guests || []).filter(x => x !== id), away = (e?.away || []).filter(x => x !== id);
+  if (side === 'in') guests.push(id);
+  if (side === 'out') away.push(id);
+  if (!guests.length && !away.length) { if (e) store.deleteEvent(e.id); return; }
+  store.putEvent(e ? { ...e, guests, away } : newEvent({ cat: 'hol', hol: k, n, date, host: '', guests, away }));
+}
+
+/* ---------- allowed to everyone, even before a board is open ---------- */
 const OPEN = {
   close(t, ev) { if (t.classList.contains('ov') && ev.target !== t) return; closeForm(); },
   login(t) {
@@ -21,22 +34,34 @@ const OPEN = {
       .finally(() => { t.disabled = false; });
   },
   logout() { logout(); },
-  create(t) {
+  /** A new board of the chosen kind, then the setup steps. */
+  create(t, ev, kind) {
     t.disabled = true;
-    createHousehold(store.authUser, KidsBoard.fixCfg({}))
-      .then(hid => { store.tab = 'set'; store.saveUI(); store.openBoard(hid); toast('הלוח נפתח! מתחילים מהשמות של שתי המשפחות'); })
+    const Board = KINDS[kind] || KidsBoard;
+    createHousehold(store.authUser, Board.fixCfg({ kind }))
+      .then(hid => {
+        store.boards[hid] = kind;
+        store.setup = { step: 1, from: 'new' }; store.tab = 'setup';
+        store.pickBoard(hid);
+        toast('הלוח נפתח!');
+      })
       .catch(err => { t.disabled = false; store.failWrite(err); });
   },
+  pick(t, ev, hid) { store.pickBoard(hid); },
+  hats() { closeForm(); store.choose(); },
+  addboard() { closeForm(); store.addBoard(); },
+  back() { store.back(); },
 };
 
 /* ---------- looking around (view-only members too) ---------- */
 const VIEW = {
-  tab(t, ev, v) { goTo(v); },
+  tab(t, ev, v) { store.setup = null; goTo(v); },
   lview(t, ev, v) { store.filters.view = v; store.saveUI(); store.changed(); },
   fcat(t, ev, v) { Object.assign(store.filters, { cat: v, hol: 'all' }); store.shabbatMonths = 1; store.saveUI(); store.changed(); },
   shmore() { store.shabbatMonths += 3; store.changed(); },
   fwed(t, ev, v) { store.filters.wed = v; store.saveUI(); store.changed(); },
   weds() { goTo('log', { view: 'list', cat: 'wed', wed: 'up' }); },
+  events() { goTo('log', { view: 'list', cat: 'all' }); },
   table() { goTo('log', { view: 'table' }); },
   copycode() { navigator.clipboard?.writeText(shareText()).then(() => toast('ההזמנה הועתקה'), () => toast('ההעתקה נחסמה בדפדפן')); },
 };
@@ -50,17 +75,61 @@ const EDIT = {
     const e = newEvent({ cat: 'hol', hol: t.dataset.k, n: +t.dataset.n || 1, date: t.dataset.d, host: t.dataset.h });
     store.putEvent(e); toast('נשמר ביומן', () => store.deleteEvent(e.id));
   },
-  shab(t) { // this Shabbat, one tap
+  shab(t) { // the couple's Shabbat, one tap
     const d = t.dataset.d, h = t.dataset.h, cur = store.board.list.find(e => e.cat === 'shab' && e.date === d);
     store.putEvent(cur ? { ...cur, host: h, place: '' } : newEvent({ cat: 'shab', date: d, host: h }));
     toast('נשמר: שבת ' + store.board.atName(h));
   },
+
+  /* parents */
+  pconfirm(t) { // save who the rotation expects
+    const k = t.dataset.k, n = +t.dataset.n || 1, date = t.dataset.d, s = store.board.status({ k, n, date });
+    const e = newEvent({ cat: 'hol', hol: k, n, date, host: '', guests: s.coming.map(x => x.kid.id), away: s.away.map(x => x.kid.id) });
+    store.putEvent(e); toast('נשמר ביומן', () => store.deleteEvent(e.id));
+  },
+  pshab(t) { // Friday dinner: one tap per child family
+    const d = t.dataset.d, id = t.dataset.g, b = store.board, cur = b.list.find(e => e.cat === 'shab' && e.date === d);
+    const was = cur?.guests || [], guests = was.includes(id) ? was.filter(x => x !== id) : [...was, id];
+    if (!guests.length) store.deleteEvent(cur.id);
+    else store.putEvent(cur ? { ...cur, guests } : newEvent({ cat: 'shab', date: d, host: '', guests, away: [] }));
+    toast(guests.includes(id) ? b.kidName(id) + ' מגיעים בשישי' : b.kidName(id) + ' לא מגיעים בשישי');
+  },
+  rmkid(t) {
+    const kid = store.board.kid(t.dataset.id);
+    showSheet('<div class="sheet"><h2>להסיר את ' + esc(kid.n) + '?</h2><p>הם לא יופיעו יותר בתכנון. מה שכבר נרשם עליהם נשאר ביומן.</p>' +
+      '<div class="acts"><button class="btn ghost" data-a="close">ביטול</button><button class="btn danger" data-a="rmkidok" data-id="' + esc(kid.id) + '">הסרה</button></div></div>');
+  },
+  rmkidok(t) { closeSheet(); store.putConfig({ kids: store.board.kids.filter(k => k.id !== t.dataset.id) }); },
+
+  /* filling in a board */
+  setup(t, ev, v) {
+    store.setup = { step: +v || 2, from: store.setup?.from || store.tab };
+    store.tab = 'setup'; store.changed(); scrollTop();
+  },
+  setupdone() {
+    const from = store.setup?.from;
+    store.setup = null;
+    goTo(!from || from === 'new' || from === 'setup' ? 'home' : from);
+  },
+  fill(t) { // couple: cycle where we were
+    const k = t.dataset.k, n = +t.dataset.n || 1, date = t.dataset.d, b = store.board, e = b.actual(k, n, date);
+    const next = nextIn(KIDS_CYCLE, e?.host);
+    if (!next) { if (e) store.deleteEvent(e.id); return; }
+    store.putEvent(e ? { ...e, host: next, place: '' } : newEvent({ cat: 'hol', hol: k, n, date, host: next }));
+  },
+  pfill(t) { // parents: cycle where this child family was
+    const k = t.dataset.k, n = +t.dataset.n || 1, date = t.dataset.d, id = store.fillKid, g = store.board.guest(id, k, n, date);
+    setKidAt(k, n, date, id, nextIn(PARENTS_CYCLE, g.done ? g.side : ''));
+  },
+  fillkid(t, ev, v) { store.fillKid = v; store.changed(); },
+
+  /* settings */
   colopen(t, ev, v) { store.colorOpen = store.colorOpen === v ? null : v; store.changed(); },
-  col(t, ev, v) { const h = t.dataset.h, b = store.board; store.colorOpen = null; store.putConfig({ fam: { ...b.cfg.fam, [h]: { ...b.fam(h), c: v } } }); },
+  col(t, ev, v) { store.colorOpen = null; store.putConfig(colorChange(t.dataset.h, { c: v })); },
   mkcode() { if (!store.isAdmin) return; rotateCode(store.hid, store.board.cfg.code).then(() => toast('נוצר קוד חדש. הקוד הקודם כבר לא עובד')).catch(e => store.failWrite(e)); },
   rmmem(t) { removeMember(store.hid, t.dataset.id).then(() => toast('המשתתף הוסר')).catch(e => store.failWrite(e)); },
   async demo() {
-    const { cfg, events } = kidsDemo(store.board.occ, TODAY);
+    const { cfg, events } = (parents() ? parentsDemo : kidsDemo)(store.board.occ, TODAY);
     store.putConfig(cfg);
     if (await store.putEvents(events)) toast('נטענו ' + events.length + ' רישומים לדוגמה');
   },
@@ -70,22 +139,40 @@ const EDIT = {
   },
   async wipeok() {
     closeSheet();
-    store.putConfig({ fam: KidsBoard.defaults().fam, rules: {}, demo: false });
+    const d = store.board.constructor.defaults();
+    store.putConfig(parents() ? { hosts: d.hosts, kids: [], rules: {}, demo: false } : { fam: d.fam, rules: {}, demo: false });
     if (await store.deleteAllEvents()) toast('כל הנתונים נמחקו');
   },
 };
+
+/** The settings change for a new name or colour of a family: key = A / B (couple), hosts or a child family's id (parents). */
+function colorChange(key, part) {
+  const b = store.board;
+  if (!parents()) return { fam: { ...b.cfg.fam, [key]: { ...b.fam(key), ...part } } };
+  if (key === 'hosts') return { hosts: { ...b.cfg.hosts, ...part } };
+  return { kids: b.kids.map(k => k.id === key ? { ...k, ...part } : k) };
+}
+const currentName = key => parents() ? (key === 'hosts' ? store.board.cfg.hosts.n : store.board.kid(key)?.n) : store.board.fam(key).n;
 
 async function join(code) {
   const er = $('#j-err'); er.hidden = true;
   try {
     const r = await joinWithCode(store.authUser, code);
-    store.openBoard(r.hid);
+    store.pickBoard(r.hid);
     toast('הצטרפת! מנהל הלוח יכול לתת לך הרשאת עריכה');
   } catch (e) {
     console.error(e);
     er.hidden = false;
     er.textContent = e.message === 'bad-code' ? 'הקוד לא נכון. בדקו אותו ונסו שוב.' : 'ההצטרפות נכשלה. אם כבר הצטרפת ללוח הזה בעבר, בקשו מהמנהל להסיר אותך ולהצטרף מחדש.';
   }
+}
+
+function addKid() {
+  const input = $('#kid-name'), n = input.value.trim();
+  if (!n) { input.focus(); return; }
+  input.value = ''; input.blur();
+  const b = store.board;
+  store.putConfig({ kids: [...b.kids, { id: 'g' + newId(), n, c: b.nextColor() }] });
 }
 
 async function importBackup(file) {
@@ -103,7 +190,7 @@ export function listen() {
     if (!t) return;
     const a = t.dataset.a, v = t.dataset.v;
     if (OPEN[a]) { OPEN[a](t, ev, v); return; }
-    if (store.needsBoard) return;
+    if (store.gated) return;
     if (VIEW[a]) { VIEW[a](t, ev, v); return; }
     if (store.readOnly) return;
     if (EDIT[a]) { EDIT[a](t, ev, v); return; }
@@ -113,6 +200,7 @@ export function listen() {
   document.addEventListener('submit', ev => {
     ev.preventDefault();
     if (ev.target.id === 'joinf') { join($('#j-code').value); return; }
+    if (ev.target.id === 'kidf') { if (!store.readOnly) addKid(); return; }
     submitForm();
   });
 
@@ -124,10 +212,10 @@ export function listen() {
     if (t.dataset.rule) { store.putConfig({ rules: { ...b.cfg.rules, [t.dataset.rule]: t.value } }); return; }
     if (t.dataset.hann) { store.putConfig({ hanN: +t.value }); return; }
     if (t.dataset.role) { const id = t.dataset.role; t.blur(); setRole(store.hid, id, t.value).then(() => toast('ההרשאה עודכנה')).catch(e => store.failWrite(e)); return; }
-    const m = t.id?.match(/^fn-(A|B)$/);
+    const m = t.id?.match(/^fn-(.+)$/); // a family's name
     if (m) {
       const name = t.value.trim();
-      if (name && name !== b.fam(m[1]).n) { t.blur(); store.putConfig({ fam: { ...b.cfg.fam, [m[1]]: { ...b.fam(m[1]), n: name } } }); }
+      if (name && name !== currentName(m[1])) { t.blur(); store.putConfig(colorChange(m[1], { n: name })); }
     }
   });
 

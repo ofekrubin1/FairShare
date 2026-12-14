@@ -1,7 +1,6 @@
 // The history tab (מה היה): every logged event with filters, or a holidays-by-year table.
 import { TODAY, addDays, byDate, yearOf } from '../../lib/dates.js';
 import { HOLIDAYS, holidayName, rotationRows } from '../../lib/holidays.js';
-import { CATEGORIES } from '../../lib/events.js';
 import { store } from '../../store.js';
 import { esc, segmented } from '../dom.js';
 import { eventRow } from './rows.js';
@@ -14,7 +13,7 @@ export function historyHTML() {
 
 function filtersHTML() {
   const f = store.filters;
-  let h = '<div class="ftabs" role="tablist">' + [['all', 'הכל'], ...CATEGORIES.map(c => [c.k, c.n])]
+  let h = '<div class="ftabs" role="tablist">' + [['all', 'הכל'], ...store.board.categories.map(c => [c.k, c.n])]
     .map(([k, n]) => '<button role="tab" data-a="fcat" data-v="' + k + '" aria-selected="' + (f.cat === k) + '">' + n + '</button>').join('') + '</div>';
   if (f.cat === 'hol') h += '<div class="fsub"><select class="in" id="fhol" aria-label="איזה חג"><option value="all">כל החגים</option>' +
     HOLIDAYS.map(x => '<option value="' + x.k + '"' + (f.hol === x.k ? ' selected' : '') + '>' + x.n + '</option>').join('') + '</select></div>';
@@ -52,16 +51,33 @@ function listHTML() {
 /** Holidays by year: what happened (solid) and what the rotation expects (dashed). */
 function tableHTML() {
   const b = store.board, Y = yearOf(TODAY), years = [Y - 3, Y - 2, Y - 1, Y, Y + 1];
-  const tag = (h, e, planned) => '<td><span class="tag' + (planned ? ' p' : '') + '" style="--c:' + b.hostColor(h) + '">' + esc(b.hostLabel(h, e)) + '</span></td>';
-  const cell = (h, n, y) => {
-    const o = b.occ.find(o => o.k === h.k && o.n === n && yearOf(o.date) === y);
-    if (!o) return '<td>–</td>';
-    const a = b.actual(h.k, n, o.date);
-    if (a) return tag(a.host, a, a.date > TODAY);
-    if (o.date >= TODAY) { const p = b.predict(h.k, n, o.date); if (p?.h) return tag(p.h, null, true); }
-    return '<td style="color:var(--mut)">–</td>';
-  };
+  const cell = b.kind === 'parents' ? parentsCell : kidsCell;
   return '<section><div class="card scroll"><table><thead><tr><th>חג</th>' + years.map(y => '<th>' + y + '</th>').join('') + '</tr></thead><tbody>' +
-    rotationRows(b.hanN).map(({ h, n }) => '<tr><td>' + (h.parts || h.nights ? holidayName(h.k, n) : h.n) + '</td>' + years.map(y => cell(h, n, y)).join('') + '</tr>').join('') +
-    '</tbody></table></div><p class="note">מלא: היינו שם · מקווקו: צפוי לפי הסבב</p></section>';
+    rotationRows(b.hanN).map(({ h, n }) => '<tr><td>' + (h.parts || h.nights ? holidayName(h.k, n) : h.n) + '</td>' + years.map(y => {
+      const o = b.occ.find(o => o.k === h.k && o.n === n && yearOf(o.date) === y);
+      return o ? cell(b, o) : '<td>–</td>';
+    }).join('') + '</tr>').join('') +
+    '</tbody></table></div>' + (b.kind === 'parents' ? parentsLegend(b) : '<p class="note">מלא: היינו שם · מקווקו: צפוי לפי הסבב</p>') +
+    '<button class="btn ghost more edit-only" data-a="setup" data-v="2">השלמת היסטוריה</button></section>';
 }
+
+const NONE = '<td style="color:var(--mut)">–</td>';
+
+function kidsCell(b, o) {
+  const tag = (h, e, planned) => '<td><span class="tag' + (planned ? ' p' : '') + '" style="--c:' + b.hostColor(h) + '">' + esc(b.hostLabel(h, e)) + '</span></td>';
+  const a = b.actual(o.k, o.n, o.date);
+  if (a) return tag(a.host, a, a.date > TODAY);
+  if (o.date >= TODAY) { const p = b.predict(o.k, o.n, o.date); if (p?.h) return tag(p.h, null, true); }
+  return NONE;
+}
+
+/** Which child families were with the parents (solid dots) or are expected (dashed). */
+function parentsCell(b, o) {
+  const s = b.status(o), past = o.date < TODAY;
+  const kids = s.kids.filter(x => x.side === 'in' && (x.done || !past));
+  if (!kids.length) return s.done ? '<td><span class="kdots" title="אף אחד מהילדים">0</span></td>' : NONE;
+  return '<td><span class="kdots">' + kids.map(x => '<i class="' + (x.done ? '' : 'p') + '" style="--c:' + x.kid.c + '" title="' + esc(x.kid.n) + '"></i>').join('') + '</span></td>';
+}
+
+const parentsLegend = b => '<div class="legend">' + b.kids.map(k => '<span><b style="--c:' + k.c + '">●</b> ' + esc(k.n) + '</span>').join('') + '</div>' +
+  '<p class="note">נקודה מלאה: הגיעו אלינו · מקווקו: צפוי לפי הסבב</p>';

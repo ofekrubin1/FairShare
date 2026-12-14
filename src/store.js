@@ -1,20 +1,26 @@
 // App state: who is signed in, which board is open, and the screen's own choices.
 // The open board stays live through Firestore; every change calls the listeners (the screen re-renders).
-import { watchAuth, getHouseholdId, clearHousehold, subscribe, saveEvent, deleteEvent, saveConfig, saveEvents, deleteEvents } from './firebase.js';
+import { watchAuth, getUserBoards, getBoardInfo, rememberBoard, forgetBoard, subscribe, saveEvent, deleteEvent, saveConfig, saveEvents, deleteEvents } from './firebase.js';
 import { KidsBoard } from './lib/board.js';
+import { boardFor, kindOf } from './lib/boards.js';
 import { normalizeEvent } from './lib/events.js';
 import { toast } from './ui/dom.js';
 
 const UI_KEY = 'sv-ui';
 const TABS = ['home', 'log', 'set'];
+const HAT_KEY = 'fs-hat'; // the board picked in this session (asked again on the next visit)
 
 class Store {
   constructor() {
     this.authUser = null;
     this.me = null;
     this.hid = null;
-    /* phase: boot (auth unknown) · out (landing) · loading · onboard (signed in, no board yet) · ready */
+    /* phase: boot (auth unknown) · out (landing) · loading · ready
+             onboard (signed in, opening or joining a board) · choose (on several boards: which hat now) */
     this.phase = 'boot';
+    this.boards = {};       // the person's boards: { hid: kind }
+    this.boardInfo = {};    // for choosing: { hid: { kind, title } }
+    this.returnTo = null;   // opening another board from inside one: where "back" goes
     this.ready = false;
     this.stale = false; // lost the connection to Firestore
     this.board = new KidsBoard();
@@ -24,6 +30,8 @@ class Store {
     this.filters = { cat: 'all', hol: 'all', wed: 'up', view: 'list' };
     this.colorOpen = null;   // which family's colour palette is open in settings
     this.shabbatMonths = 1;  // how far back the history shows Shabbatot
+    this.setup = null;       // filling in a board: { step: 1 | 2, from: 'new' | <tab to return to> }
+    this.fillKid = null;     // parents' history grid: which child family is being filled in
     this._unsub = null;
     this._listeners = new Set();
     try {
@@ -42,7 +50,9 @@ class Store {
   get isAdmin() { return this.role === 'admin'; }
   get readOnly() { return this.role === 'view'; }
   get canEdit() { return this.role === 'admin' || this.role === 'edit'; }
-  get needsBoard() { return this.phase === 'onboard'; }
+  /** No board open on purpose (starting out, or choosing between boards): only the start-screen buttons work. */
+  get gated() { return this.phase === 'onboard' || this.phase === 'choose'; }
+  get hasManyBoards() { return Object.keys(this.boards).length > 1; }
 
   /* ---------- sign-in and the open board ---------- */
   start() {
@@ -50,23 +60,56 @@ class Store {
       this.authUser = u; this.me = u?.uid || null; this.stop();
       if (!u) { this.phase = 'out'; this.changed(); return; }
       this.phase = 'loading'; this.changed();
-      let hid = null;
-      try { hid = await getHouseholdId(u.uid); } catch (e) { console.error(e); }
-      if (!hid) { this.phase = 'onboard'; this.changed(); return; }
-      this.openBoard(hid);
+      let current = null;
+      try { ({ current, boards: this.boards } = await getUserBoards(u.uid)); } catch (e) { console.error(e); this.boards = {}; }
+      const ids = Object.keys(this.boards);
+      if (!ids.length) { this.phase = 'onboard'; this.changed(); return; }
+      let picked = null; try { picked = sessionStorage.getItem(HAT_KEY); } catch { /* private mode */ }
+      if (ids.length > 1 && !this.boards[picked]) { this.choose(); return; }
+      this.openBoard(this.boards[picked] ? picked : this.boards[current] ? current : ids[0]);
     });
   }
 
+  /** On several boards: show them, and wait for a pick. */
+  async choose() {
+    this.returnTo = this.hid; this.leaveSetup();
+    this.stop(); this.phase = 'choose'; this.changed();
+    await Promise.all(Object.keys(this.boards).map(async hid => {
+      try { const d = await getBoardInfo(hid); if (d) this.boardInfo[hid] = { kind: kindOf(d), title: boardFor(kindOf(d), d).label }; }
+      catch { /* no longer a member: forgotten when opened */ }
+    }));
+    if (this.phase === 'choose') this.changed();
+  }
+  pickBoard(hid) {
+    try { sessionStorage.setItem(HAT_KEY, hid); } catch { /* private mode */ }
+    this.returnTo = null; this.openBoard(hid);
+  }
+  /** Start screen for opening or joining one more board, with a way back. */
+  addBoard() { this.returnTo = this.hid || this.returnTo; this.leaveSetup(); this.stop(); this.phase = 'onboard'; this.changed(); }
+  leaveSetup() { this.setup = null; if (this.tab === 'setup') this.tab = 'home'; }
+  back() { if (this.returnTo) this.pickBoard(this.returnTo); else if (Object.keys(this.boards).length) this.choose(); }
+
   openBoard(hid) {
     this._unsub?.();
-    this.hid = hid; this.phase = 'loading'; this.changed();
+    this.hid = hid; this.phase = 'loading';
+    this.board = boardFor(this.boards[hid]);
+    this.changed();
     const got = { h: false, e: false, m: false };
+    let remembered = false;
     const update = () => {
       if (got.h && got.e && got.m && this.phase === 'loading') { this.phase = 'ready'; this.ready = true; }
       if (this.ready) this.changed();
     };
     this._unsub = subscribe(hid, {
-      onHousehold: (d, cache) => { if (d) this.board.setConfig(d); if (!cache) got.h = true; update(); },
+      onHousehold: (d, cache) => {
+        if (d) {
+          const kind = kindOf(d);
+          if (kind !== this.board.kind) this.board = boardFor(kind, d, this.board.events); else this.board.setConfig(d);
+          if (!cache && !remembered) { remembered = true; this.boards[hid] = kind; rememberBoard(this.me, hid, kind).catch(e => console.error(e)); }
+        }
+        if (!cache) got.h = true;
+        update();
+      },
       onEvents: (o, cache) => { for (const id in o) o[id] = normalizeEvent(o[id]); this.board.events = o; if (!cache) got.e = true; update(); },
       onMembers: (o, cache) => {
         this.members = o;
@@ -89,10 +132,14 @@ class Store {
 
   /** Someone removed us from the board (or it is gone): back to the start screen. */
   async removed() {
-    if (this.phase === 'onboard') return;
-    this.stop(); this.phase = 'onboard'; this.changed();
-    try { await clearHousehold(this.me); } catch { /* best effort */ }
+    if (this.gated) return;
+    const hid = this.hid;
+    delete this.boards[hid];
+    this.stop();
+    try { await forgetBoard(this.me, hid); } catch { /* best effort */ }
     toast('אינך משתתף/ת יותר בלוח הזה');
+    const other = Object.keys(this.boards)[0];
+    if (other) this.openBoard(other); else { this.phase = 'onboard'; this.changed(); }
   }
 
   /* ---------- writes: shown right away, saved in the background ---------- */

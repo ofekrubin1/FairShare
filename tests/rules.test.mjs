@@ -89,4 +89,21 @@ test('admin rotates the code and removes people', async () => {
   await denied(deleteDoc(doc(A.db, 'households', hid, 'members', A.uid)));
 });
 
+test('a parents board: any kind of board works the same, and never changes kind', async () => {
+  const phid = 'p-' + RUN, PCODE = 'PA' + RUN;
+  const b = writeBatch(A.db);
+  b.set(doc(A.db, 'households', phid), { owner: A.uid, kind: 'parents', hosts: { n: 'סבא וסבתא' }, kids: [], rules: {}, code: PCODE });
+  b.set(doc(A.db, 'households', phid, 'members', A.uid), { role: 'admin', name: 'A' });
+  b.set(doc(A.db, 'joinCodes', PCODE), { hid: phid });
+  b.set(doc(A.db, 'users', A.uid), { householdId: phid, boards: { [hid]: 'kids', [phid]: 'parents' } }, { merge: true });
+  await ok(b.commit());
+  await denied(setDoc(doc(A.db, 'households', 'x-' + RUN), { owner: A.uid, kind: 'other' }));
+  await denied(updateDoc(doc(A.db, 'households', phid), { kind: 'kids' }));
+  await ok(updateDoc(doc(A.db, 'households', phid), { kids: [{ id: 'g1', n: 'דנה ורון' }] }));
+  await ok(setDoc(doc(D.db, 'households', phid, 'members', D.uid), { role: 'view', code: PCODE }));
+  await ok(getDocs(collection(D.db, 'households', phid, 'events')));
+  await denied(setDoc(doc(D.db, 'households', phid, 'events', 'e1'), { cat: 'shab', date: '2026-12-11', guests: ['g1'] }));
+  await ok(setDoc(doc(A.db, 'households', phid, 'events', 'e1'), { cat: 'shab', date: '2026-12-11', guests: ['g1'] }));
+});
+
 test('cleanup', async () => { for (const p of [A, B, C, D]) await deleteApp(p.app); });

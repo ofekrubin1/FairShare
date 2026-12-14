@@ -67,6 +67,6 @@ export function homeHTML() {
 }
 
 export function emptyHTML() {
-  return '<div class="empty" style="padding-top:40px"><h3>עוד אין רישומים</h3><p>מתחילים מהגדרת שמות שתי המשפחות, או טוענים נתוני דוגמה כדי לראות איך זה נראה.</p>' +
-    '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap" class="edit-only"><button class="btn" data-a="demo">טעינת נתוני דוגמה</button><button class="btn ghost" data-a="tab" data-v="set">הגדרת משפחות</button></div></div>';
+  return '<div class="empty" style="padding-top:40px"><h3>עוד אין רישומים</h3><p>מסמנים איפה הייתם בחגים של השנים האחרונות, והסבב ממשיך משם. אפשר גם לטעון נתוני דוגמה כדי לראות איך זה נראה.</p>' +
+    '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap" class="edit-only"><button class="btn" data-a="setup" data-v="2">השלמת היסטוריה</button><button class="btn ghost" data-a="demo">טעינת נתוני דוגמה</button><button class="btn ghost" data-a="tab" data-v="set">הגדרת משפחות</button></div></div>';
 }

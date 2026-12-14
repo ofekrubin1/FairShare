@@ -13,7 +13,7 @@
     "deploy": "npm run build && firebase deploy --only hosting,firestore:rules",
     "test": "node --test tests/logic.test.mjs && firebase emulators:exec --only auth,firestore --project demo-fairshare \"node --test tests/rules.test.mjs\"",
     "test:logic": "node --test tests/logic.test.mjs",
-    "test:ui": "node tests/ui-smoke.cjs"
+    "test:ui": "node tests/ui-smoke.cjs && node tests/ui-hats.cjs"
   },
   "dependencies": {
     "firebase": "^13.5.0"

@@ -1,7 +1,9 @@
 // Firebase setup and every read/write the app makes.
 // Data model:
-//   users/{uid}                       -> { householdId, name, email }
-//   households/{hid}                  -> { owner, fam, rules, demo, code, createdAt }
+//   users/{uid}                       -> { householdId (open last), boards: { hid: kind }, name, email }
+//   households/{hid}                  -> { owner, kind, code, createdAt, rules, demo, … }
+//                                        kids:    fam: { A, B }             (the couple's two families)
+//                                        parents: hosts, kids: [{ id, n, c }] (the hosts and their children's families)
 //   households/{hid}/members/{uid}    -> { role: 'admin'|'edit'|'view', name, email, at, code? }
 //   households/{hid}/events/{eid}     -> one logged holiday / shabbat / event
 //   joinCodes/{CODE}                  -> { hid }   (looked up by id only, never listed)
@@ -12,7 +14,7 @@ import {
 } from 'firebase/auth';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  doc, collection, onSnapshot, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, connectFirestoreEmulator,
+  doc, collection, onSnapshot, getDoc, setDoc, updateDoc, deleteDoc, deleteField, writeBatch, connectFirestoreEmulator,
 } from 'firebase/firestore';
 import { isoLocal } from './lib/dates.js';
 
@@ -76,11 +78,21 @@ export function watchAuth(cb) {
 }
 
 /* ---------- user / household membership ---------- */
-export async function getHouseholdId(uid) {
+/** The boards a person is on: { current: the one open last, boards: { hid: kind } }. */
+export async function getUserBoards(uid) {
   const s = await getDoc(doc(db, 'users', uid));
-  return s.exists() ? s.data().householdId || null : null;
+  const d = s.exists() ? s.data() : {};
+  const boards = { ...(d.boards || {}) };
+  if (d.householdId && !boards[d.householdId]) boards[d.householdId] = 'kids'; // from before boards had kinds
+  return { current: d.householdId || null, boards };
 }
-export const clearHousehold = uid => setDoc(doc(db, 'users', uid), { householdId: null }, { merge: true });
+/** Board name and kind, for choosing between boards. */
+export async function getBoardInfo(hid) {
+  const s = await getDoc(doc(db, 'households', hid));
+  return s.exists() ? s.data() : null;
+}
+export const rememberBoard = (uid, hid, kind) => setDoc(doc(db, 'users', uid), { householdId: hid, boards: { [hid]: kind } }, { merge: true });
+export const forgetBoard = (uid, hid) => updateDoc(doc(db, 'users', uid), { householdId: null, ['boards.' + hid]: deleteField() });
 
 const profile = u => ({ name: u.displayName || '', email: u.email || '' });
 
@@ -91,7 +103,7 @@ export async function createHousehold(user, cfg) {
   b.set(doc(db, 'households', hid), { ...cfg, owner: user.uid, code, createdAt: today() });
   b.set(doc(db, 'households', hid, 'members', user.uid), { role: 'admin', ...profile(user), at: today() });
   b.set(doc(db, 'joinCodes', code), { hid });
-  b.set(doc(db, 'users', user.uid), { householdId: hid, ...profile(user) }, { merge: true });
+  b.set(doc(db, 'users', user.uid), { householdId: hid, boards: { [hid]: cfg.kind || 'kids' }, ...profile(user) }, { merge: true });
   await b.commit();
   return hid;
 }

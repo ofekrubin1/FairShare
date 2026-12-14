@@ -18,7 +18,7 @@ service cloud.firestore {
     function codeDoc(code) { return get(/databases/$(database)/documents/joinCodes/$(code)).data; }
     function ownerOf(hid) { return get(/databases/$(database)/documents/households/$(hid)).data.owner; }
 
-    // Each person's pointer to the board they belong to.
+    // Each person's boards ({ hid: kind }) and the one open last (householdId).
     match /users/{uid} {
       allow read, write: if signedIn() && request.auth.uid == uid;
     }
@@ -34,11 +34,14 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // kind: 'kids' (a couple rotating between two families; boards without a kind are these)
+    //       or 'parents' (the hosting parents). A board never changes kind.
     match /households/{hid} {
       allow read: if isMember(hid);
-      allow create: if signedIn() && request.resource.data.owner == request.auth.uid;
-      // Editors change names, colours and rotation rules; only admins touch the join code; nobody changes the owner.
-      allow update: if !request.resource.data.diff(resource.data).affectedKeys().hasAny(['owner'])
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid
+        && (!('kind' in request.resource.data) || request.resource.data.kind in ['kids', 'parents']);
+      // Editors change names, colours and rotation rules; only admins touch the join code; nobody changes the owner or kind.
+      allow update: if !request.resource.data.diff(resource.data).affectedKeys().hasAny(['owner', 'kind'])
         && (isAdmin(hid) || (canEdit(hid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['code'])));
       allow delete: if false;
 
