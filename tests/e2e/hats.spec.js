@@ -19,6 +19,7 @@ test('a second board, the way back, and switching from the profile menu only', a
   await tab(page, 'set');
   await menu(page, 'addboard');
   await expect(page.locator('#view h3')).toHaveText('לוח נוסף');
+  await expect(page.locator('#view .hatc b')).toHaveText(['לוח לזוג', 'לוח להורים']);
   await page.locator('#view [data-a=back]').click();
   await expect(page.locator('nav [aria-current=page]')).toHaveText('הגדרות');
   await expect(page.locator('nav [data-v=home]')).toHaveText('אצלנו');

@@ -4,13 +4,14 @@ import { esc } from '../dom.js';
 
 /** The two ways to use the app. */
 export const HATS = {
-  kids: { name: 'אנחנו זוג', board: 'הלוח של הזוג', short: 'זוג', icon: '⇄', text: 'החגים והשבתות מתחלקים בין המשפחה שלי לשל בן/בת הזוג. זוכרים איפה הייתם ומי הבא בתור.' },
-  parents: { name: 'אנחנו ההורים', board: 'הלוח של ההורים', short: 'הורים', icon: '⌂', text: 'הילדים הנשואים מגיעים אלינו לחגים ולשבתות. זוכרים מי היה אצלנו ומי צפוי להגיע.' },
+  kids: { name: 'אנחנו זוג', add: 'לוח לזוג', board: 'הלוח של הזוג', short: 'זוג', icon: '⇄', text: 'החגים והשבתות מתחלקים בין המשפחה שלי לשל בן/בת הזוג. זוכרים איפה הייתם ומי הבא בתור.' },
+  parents: { name: 'אנחנו ההורים', add: 'לוח להורים', board: 'הלוח של ההורים', short: 'הורים', icon: '⌂', text: 'הילדים הנשואים מגיעים אלינו לחגים ולשבתות. זוכרים מי היה אצלנו ומי צפוי להגיע.' },
 };
 
-const hatCard = (kind, action, extra = '') =>
+/** adding: one more board, named for what it is ("לוח לזוג") rather than who you are ("אנחנו זוג"). */
+const hatCard = (kind, action, extra = '', adding = false) =>
   '<button class="hatc" data-a="' + action + '" data-v="' + kind + '"' + extra + '><span class="hico" aria-hidden="true">' + HATS[kind].icon + '</span>' +
-  '<span class="htx"><b>' + HATS[kind].name + '</b><span>' + HATS[kind].text + '</span></span></button>';
+  '<span class="htx"><b>' + (adding ? HATS[kind].add : HATS[kind].name) + '</b><span>' + HATS[kind].text + '</span></span></button>';
 
 export function onboardHTML() {
   const first = (store.authUser?.displayName || '').split(' ')[0];
@@ -18,7 +19,7 @@ export function onboardHTML() {
   return '<div class="card pad" style="margin-top:30px">' +
     (adding ? '<h3 style="font-size:26px">לוח נוסף</h3><p>פותחים לוח חדש, או מצטרפים ללוח של בן משפחה עם קוד. עוברים בין הלוחות מהתפריט של הפרופיל.</p>'
       : '<h3 style="font-size:26px">' + (first ? 'שלום ' + esc(first) + '!' : 'ברוכים הבאים!') + '</h3><p>מה מתאר אתכם?</p>') +
-    '<div class="hats">' + hatCard('kids', 'create') + hatCard('parents', 'create') + '</div>' +
+    '<div class="hats">' + hatCard('kids', 'create', '', adding) + hatCard('parents', 'create', '', adding) + '</div>' +
     joinFormHTML() +
     '<div class="btns" style="margin-top:8px">' + (adding ? '<button class="link" data-a="back">חזרה ללוח</button>' : '<button class="link" data-a="logout">התנתקות</button>') + '</div></div>';
 }
