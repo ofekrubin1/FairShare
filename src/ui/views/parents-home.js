@@ -3,7 +3,7 @@
 import { TODAY, byDate, dayMonth, nextFridays, yearOf } from '../../lib/dates.js';
 import { store } from '../../store.js';
 import { esc } from '../dom.js';
-import { eventRow } from './rows.js';
+import { swipeRow } from './rows.js';
 import { HOLIDAY_CARDS, WEEKENDS, fillTipHTML, heroHead, nextHTML } from './home.js';
 
 const occData = o => 'data-k="' + o.k + '" data-n="' + o.n + '" data-d="' + o.date + '"';
@@ -67,5 +67,5 @@ export function parentsHomeHTML() {
     fillTipHTML() +
     fridaysHTML() +
     '<section><div class="sh"><h3>ימי הולדת ואירועים</h3><button class="link" data-a="events">כל האירועים</button></div><div class="card">' +
-    (events.length ? events.map(eventRow).join('') : '<p class="note" style="margin:12px 0">אין אירועים קרובים. מוסיפים עם +</p>') + '</div></section>';
+    (events.length ? events.map(swipeRow).join('') : '<p class="note" style="margin:12px 0">אין אירועים קרובים. מוסיפים עם +</p>') + '</div></section>';
 }

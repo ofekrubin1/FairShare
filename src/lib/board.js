@@ -112,7 +112,7 @@ export class KidsBoard extends Board {
 
   /** Who and where, for one logged event. */
   describe(e) {
-    const who = e.cat === 'hol' || e.cat === 'shab' ? this.atName(e.host, e) : e.host === 'oth' ? this.hostName('oth', e) : 'צד ' + this.hostName(e.host, e);
+    const who = e.cat === 'hol' || e.cat === 'shab' ? this.atName(e.host, e) : e.host === 'oth' ? this.hostName('oth', e) : this.hostName(e.host, e); // a wedding of משפחת כהן's side: just the family
     return { who, color: this.hostColor(e.host) };
   }
 

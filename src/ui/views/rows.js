@@ -17,3 +17,10 @@ export function eventRow(e) {
   return '<button class="row" data-a="edit" data-id="' + esc(e.id) + '" style="--c:' + d.color + '"><i class="dot' + (e.date > TODAY ? ' p' : '') + '"></i>' +
     '<span class="t"><b>' + esc(b.title(e)) + '</b><span><em>' + esc(d.who) + '</em> · ' + esc(extra.join(' · ')) + '</span></span>' + pill + '</button>';
 }
+
+/** An event row that slides right to show a delete button (src/ui/swipe.js). Only for those who can edit. */
+export function swipeRow(e) {
+  if (!store.canEdit) return eventRow(e);
+  return '<div class="swr"><button class="swdel" data-a="rowdel" data-id="' + esc(e.id) + '" tabindex="-1" aria-label="מחיקת ' + esc(store.board.title(e)) + '">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5"/></svg>מחיקה</button>' + eventRow(e) + '</div>';
+}

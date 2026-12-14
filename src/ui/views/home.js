@@ -3,7 +3,7 @@ import { TODAY, byDate, dayMonth, daysBetween, fmtShort, nextFridays, yearOf } f
 import { HOLIDAY, gatheringDate, nightLabel, whenText } from '../../lib/holidays.js';
 import { store } from '../../store.js';
 import { SAMPLE_DATA, esc } from '../dom.js';
-import { eventRow } from './rows.js';
+import { swipeRow } from './rows.js';
 
 /** The home screen fits a phone without scrolling much: the next holidays, a month of weekends. */
 export const WEEKENDS = 4, HOLIDAY_CARDS = 3;
@@ -91,7 +91,7 @@ export function homeHTML() {
   return (b.cfg.demo ? '<p class="demo">מוצגים נתוני דוגמה. אפשר למחוק אותם במסך ההגדרות.</p>' : '') +
     fillTipHTML() + weekendsHTML() +
     '<section><div class="sh"><h3>אירועים קרובים</h3><button class="link" data-a="events">כל האירועים</button></div><div class="card">' +
-    (events.length ? events.map(eventRow).join('') : '<p class="note" style="margin:12px 0">אין אירועים קרובים. חתונה, יום הולדת או אירוע אחר מוסיפים בכפתור +</p>') + '</div></section>';
+    (events.length ? events.map(swipeRow).join('') : '<p class="note" style="margin:12px 0">אין אירועים קרובים. חתונה, יום הולדת או אירוע אחר מוסיפים בכפתור +</p>') + '</div></section>';
 }
 
 /** Few past holidays marked yet (6 or fewer): a card on the home screen that opens the history grid.

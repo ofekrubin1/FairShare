@@ -5,7 +5,7 @@ export const CATEGORIES = [
 ];
 /* 'oth' was a separate category in older versions; it is now part of 'fam' (אירוע אחר). */
 export const CATEGORY_NAME = { ...Object.fromEntries(CATEGORIES.map(c => [c.k, c.n])), oth: 'אירוע אחר' };
-export const WEDDING_STATUS = [['invited', 'הוזמנו'], ['yes', 'אישרנו הגעה'], ['no', 'לא מגיעים']];
+export const WEDDING_STATUS = [['invited', 'הוזמנו'], ['yes', 'מגיעים'], ['no', 'לא מגיעים']];
 /** Fields an event may carry (used when importing). */
 export const EVENT_KEYS = ['cat', 'hol', 'n', 'date', 'host', 'place', 'venue', 'title', 'gift', 'status', 'note', 'ts'];
 

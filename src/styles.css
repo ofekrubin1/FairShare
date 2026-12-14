@@ -28,6 +28,13 @@ section{margin-top:22px}
 .row:last-child{border-bottom:0}
 .dot{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
 .dot.p{background:transparent;border:2px dashed var(--c)}
+/* an upcoming event slides right to show a delete button (src/ui/swipe.js) */
+.card:has(.swr){overflow:hidden}
+.swr{position:relative;overflow:hidden;margin:0 -14px;border-bottom:1px solid var(--line)}
+.swr:last-child{border-bottom:0}
+.swr>.row{position:relative;z-index:1;background:var(--card);border-bottom:0;touch-action:pan-y;transition:transform .22s ease-out;padding-inline:14px}
+.swdel{position:absolute;top:0;bottom:0;left:0;width:88px;border:0;background:#d32f2f;color:#fff;font-size:13px;font-weight:500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.swdel svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .row .t{flex:1;display:flex;flex-direction:column;gap:2px}
 .row .t b{font-weight:500;font-size:17px}
 .row .t span{font-size:14px;color:var(--mut)}

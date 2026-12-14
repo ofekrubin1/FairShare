@@ -144,7 +144,7 @@ test('the sheet: weddings, Shabbat, holidays — checks, edit, delete and undo',
   // the plan lists it under upcoming events, saying what kind it is
   await expect(page.locator('#view .sh h3', { hasText: 'אירועים קרובים' })).toBeVisible();
   await expect(page.locator('#view .row', { hasText: 'חתונה לנועה ואיתי' })).toBeVisible();
-  await expect(page.locator('#view .pill.yes')).toHaveText('אישרנו הגעה');
+  await expect(page.locator('#view .pill.yes')).toHaveText('מגיעים');
 
   // Shabbat must be a Friday
   await openSheet(page);
@@ -334,4 +334,33 @@ test('a birthday asks whom it is for, and the plan says "יום הולדת ל…
   await sheet.locator('button[type=submit]').click();
   await expect(toast(page)).toHaveText('נשמר: יום הולדת לסבתא רחל');
   await expect(page.locator('#view section', { hasText: 'אירועים קרובים' }).locator('.row')).toContainText('יום הולדת לסבתא רחל');
+});
+
+test('upcoming events: slide one right to delete it (with undo); a tap still opens it', async ({ page }) => {
+  await coupleBoard(page);
+  await page.locator('#view [data-a=demo]').click();
+  await expect(toast(page)).toHaveText(/נטענו/);
+  const rows = page.locator('#view .swr');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).not.toContainText('צד '); // "משפחת כהן", not "צד משפחת כהן"
+  const name = (await rows.first().locator('.t b').innerText()).trim();
+
+  // a plain tap opens the event
+  await rows.first().locator('.row').click();
+  await expect(page.locator('#frm')).toBeVisible();
+  await page.locator('#frm [data-a=close]').first().click();
+
+  // slide right: the delete button shows; it deletes, and undo brings it back
+  const box = await rows.first().locator('.row').boundingBox();
+  await page.mouse.move(box.x + 60, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 170, box.y + box.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(rows.first()).toHaveClass(/open/);
+  await expect(page.locator('#frm')).toHaveCount(0); // the slide is not a tap
+  await rows.first().locator('.swdel').click();
+  await expect(toast(page)).toHaveText('נמחק: ' + name);
+  await expect(page.locator('#view .swr', { hasText: name })).toHaveCount(0);
+  await page.locator('#tact').click();
+  await expect(page.locator('#view .swr', { hasText: name })).toHaveCount(1);
 });

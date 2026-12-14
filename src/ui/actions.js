@@ -96,6 +96,12 @@ const VIEW = {
 
 /* ---------- changes (admins and editors) ---------- */
 const EDIT = {
+  /** The delete button behind a slid event row: delete, with undo. */
+  rowdel(t, ev, v) {
+    const old = store.board.events[t.dataset.id];
+    if (!old) return;
+    store.deleteEvent(old.id); toast('נמחק: ' + store.board.title(old), () => store.putEvent(old));
+  },
   new() { openForm(); },
   edit(t) { openForm(store.board.events[t.dataset.id]); },
   occ(t) { openOccurrence(t.dataset.k, +t.dataset.n || 1, t.dataset.d); },
