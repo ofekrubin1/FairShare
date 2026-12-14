@@ -15,6 +15,9 @@ async function coupleBoard(page, { history = false } = {}) {
 test('setup: names, then the history grid cycles and the rotation predicts next year', async ({ page }) => {
   await newBoard(page, 'kids', 'דנה');
   await expect(page.locator('.setup .kick')).toHaveText('שלב 1 מתוך 2');
+  await expect(page.locator('nav')).toBeHidden(); // no tab leads out of the steps by mistake
+  await expect(page.locator('#fn-A')).toHaveValue(''); // nothing to erase before typing
+  await expect(page.locator('#fn-A')).toHaveAttribute('placeholder', 'המשפחה הראשונה');
   await typeAndLeave(page, '#fn-A', 'משפחת לוי');
   await typeAndLeave(page, '#fn-B', 'משפחת כהן');
   await page.locator('[data-a=setup][data-v="2"]').click();
@@ -37,9 +40,28 @@ test('setup: names, then the history grid cycles and the rotation predicts next 
   await expect(page.locator('nav [aria-current=page]')).toHaveText('תכנון');
 });
 
+test('history: one family at a time', async ({ page }) => {
+  await coupleBoard(page);
+  await page.locator('#view [data-a=demo]').click();
+  await expect(toast(page)).toHaveText(/נטענו \d+ רישומים לדוגמה/);
+  await tab(page, 'log');
+  const rows = page.locator('#view .row[data-a=edit]');
+  await expect(rows.first()).toBeVisible();
+  const all = await rows.count();
+  const fam = page.locator('#view .ffam [data-a=ffam][data-v=A]'), name = await fam.innerText();
+  await fam.click();
+  await expect(fam).toHaveAttribute('aria-pressed', 'true');
+  await expect(rows.first()).toContainText(name);
+  const some = await rows.count();
+  expect(some).toBeLessThan(all);
+  for (let i = 0; i < some; i++) await expect(rows.nth(i)).toContainText(name);
+  await page.locator('#view .ffam [data-v=all]').click();
+  await expect(rows).toHaveCount(all);
+});
+
 test('the plan: confirm the next holiday in one tap, and undo', async ({ page }) => {
   await coupleBoard(page, { history: true });
-  const hero = page.locator('#hero .hero');
+  const hero = page.locator('#hero .hero').first();
   await expect(hero.locator('.kick')).toHaveText('החג הבא');
   await expect(hero.locator('.host')).toHaveText(/אצל משפחת כהן/); // the other family's turn
   await expect(hero.locator('.strip')).toContainText('לוי');
@@ -56,9 +78,14 @@ test('the plan: confirm the next holiday in one tap, and undo', async ({ page })
   await page.locator('#frm button[type=submit]').click();
   await expect(hero.locator('.host')).toHaveText('בבית');
 
-  // coming holidays and the full table
-  await expect(page.locator('#view .row[data-a=occ]').first()).toBeVisible();
-  await page.locator('#view [data-a=table]').click();
+  // the next holidays as cards to swipe: a dot each, and the evening of a holiday with several
+  await expect(page.locator('#hero .heros > .hero')).toHaveCount(4);
+  await expect(page.locator('#hero .heros .part').first()).toBeVisible();
+  const dot = page.locator('#hero [data-a=hgo]').nth(2);
+  await dot.click();
+  await expect(dot).toHaveClass(/on/);
+  await expect(page.locator('#hero [data-a=hgo]').first()).not.toHaveClass(/on/);
+  await page.locator('#hero [data-a=table]').click();
   await expect(page.locator('nav [aria-current=page]')).toHaveText('מה היה');
   await expect(page.locator('#view table .tag').first()).toBeVisible();
 });
@@ -85,10 +112,9 @@ test('four weekends, one tap each (again to clear), and this year\'s balance', a
   await later.click();
   await expect(later).toHaveAttribute('aria-pressed', 'true');
 
-  // the coming holidays: only those in the rotation, one line each
-  const rows = page.locator('#view .row.sm');
-  await expect(rows).toHaveCount(4);
-  await expect(page.locator('#view .row.sm', { hasText: 'לא בסבב' })).toHaveCount(0);
+  // the coming holidays are the cards at the top now, not a list
+  await expect(page.locator('#hero .heros > .hero')).toHaveCount(4);
+  await expect(page.locator('#view .row[data-a=occ]')).toHaveCount(0);
 });
 
 test('the sheet: weddings, Shabbat, holidays — checks, edit, delete and undo', async ({ page }) => {

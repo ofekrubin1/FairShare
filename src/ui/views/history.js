@@ -2,7 +2,7 @@
 import { TODAY, addDays, byDate, yearOf } from '../../lib/dates.js';
 import { HOLIDAYS, holidayName, rotationRows } from '../../lib/holidays.js';
 import { store } from '../../store.js';
-import { esc, segmented } from '../dom.js';
+import { chip, esc, segmented } from '../dom.js';
 import { eventRow } from './rows.js';
 
 export function historyHTML() {
@@ -11,20 +11,36 @@ export function historyHTML() {
   return head + (f.view === 'table' ? tableHTML() : listHTML());
 }
 
+/** Which families can be picked: [value, label, colour]. The couple: the two families and home; parents: each child family. */
+function familyOptions() {
+  const b = store.board;
+  const fams = b.kind === 'parents' ? b.kids.map(k => [k.id, k.n, k.c]) : ['A', 'B', 'home'].map(h => [h, h === 'home' ? 'בבית' : b.short(h), b.hostColor(h)]);
+  return [['all', 'כל המשפחות', ''], ...fams];
+}
+/** The family picked, or 'all' when it is not on this board (a filter remembered from another board). */
+const familyPicked = () => familyOptions().some(([v]) => v === store.filters.fam) ? store.filters.fam : 'all';
+/** Does event e involve family v? Parents: the child family came, or was elsewhere. */
+function involves(e, v) {
+  if (v === 'all') return true;
+  return store.board.kind === 'parents' ? Boolean(e.guests?.includes(v) || e.away?.includes(v)) : e.host === v;
+}
+
 function filtersHTML() {
-  const f = store.filters;
+  const f = store.filters, fam = familyPicked();
   let h = '<div class="ftabs" role="tablist">' + [['all', 'הכל'], ...store.board.categories.map(c => [c.k, c.n])]
     .map(([k, n]) => '<button role="tab" data-a="fcat" data-v="' + k + '" aria-selected="' + (f.cat === k) + '">' + n + '</button>').join('') + '</div>';
   if (f.cat === 'hol') h += '<div class="fsub"><select class="in" id="fhol" aria-label="איזה חג"><option value="all">כל החגים</option>' +
     HOLIDAYS.map(x => '<option value="' + x.k + '"' + (f.hol === x.k ? ' selected' : '') + '>' + x.n + '</option>').join('') + '</select></div>';
   if (f.cat === 'wed') h += '<div class="fsub">' + segmented('fwed', [['up', 'עתידיות'], ['arc', 'ארכיון']], f.wed, 'sm') + '</div>';
+  h += '<div class="ffam" role="group" aria-label="סינון לפי משפחה">' + familyOptions().map(([v, n, c]) => chip('ffam', esc(v), fam, esc(n), c)).join('') + '</div>';
   return h;
 }
 
 function listHTML() {
   const f = store.filters;
   let h = filtersHTML();
-  let L = store.board.list.filter(e => (f.cat === 'all' || e.cat === f.cat) && (f.cat !== 'hol' || f.hol === 'all' || e.hol === f.hol));
+  const fam = familyPicked();
+  let L = store.board.list.filter(e => (f.cat === 'all' || e.cat === f.cat) && (f.cat !== 'hol' || f.hol === 'all' || e.hol === f.hol) && involves(e, fam));
   if (f.cat === 'wed') L = L.filter(e => f.wed === 'up' ? e.date >= TODAY : e.date < TODAY);
   L.sort(byDate);
   if (!(f.cat === 'wed' && f.wed === 'up')) L.reverse();

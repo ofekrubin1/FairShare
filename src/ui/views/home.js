@@ -3,19 +3,41 @@ import { TODAY, byDate, dayMonth, daysBetween, nextFridays, yearOf } from '../..
 import { HOLIDAY, gatheringDate, nightLabel, whenText } from '../../lib/holidays.js';
 import { store } from '../../store.js';
 import { esc } from '../dom.js';
-import { eventRow, occurrenceRow } from './rows.js';
+import { eventRow } from './rows.js';
 
-/** The home screen fits a phone without scrolling much: a month of weekends, a few holidays. */
-export const WEEKENDS = 4, HOLIDAY_ROWS = 4;
+/** The home screen fits a phone without scrolling much: the next holidays as cards to swipe, a month of weekends. */
+export const WEEKENDS = 4, HOLIDAY_CARDS = 4;
 
 const occData = o => 'data-k="' + o.k + '" data-n="' + o.n + '" data-d="' + o.date + '"';
 
-/** The big card at the top: the next holiday in the rotation. */
+/** The holidays in the rotation as cards side by side (swipe), with a dot per card and the all-years table. */
+export function cardsHTML(cards) {
+  if (cards.length < 2) return cards.join('');
+  return '<div class="heros">' + cards.join('') + '</div><div class="hnav"><span class="hdots">' + cards.map((c, i) => '<button data-a="hgo" data-v="' + i + '" aria-label="חג ' + (i + 1) + ' מתוך ' + cards.length + '"' + (i ? '' : ' class="on"') + '></button>').join('') + '</span>' +
+    '<button class="link" data-a="table">טבלת כל השנים</button></div>';
+}
+
+/** The card's title: the holiday, and which evening when it has several (each evening rotates on its own). */
+export function heroHead(o, i) {
+  const h = HOLIDAY[o.k];
+  const part = h.parts ? '<span class="part">' + nightLabel(o.k, o.n) + '</span>' : '';
+  return '<div class="hhead"><div><span class="kick">' + (i ? 'ואחר כך' : 'החג הבא') + '</span><h2>' + h.n + part + '</h2><div class="when">' + (h.sub ? h.sub + ' · ' : '') + whenText(o.k, o.date) + '</div></div>' + countdownHTML(o) + '</div>';
+}
+
+export function countdownHTML(o) {
+  const days = daysBetween(TODAY, gatheringDate(o.k, o.date));
+  return days <= 1 ? '<div class="cd"><b>' + (days <= 0 ? 'הערב' : 'מחר') + '</b></div>' : '<div class="cd"><b>' + days + '</b><span>ימים</span></div>';
+}
+
+/** The cards at the top: the next holidays in the rotation. */
 export function heroHTML() {
-  const b = store.board;
-  const o = b.tracked(TODAY)[0];
-  if (!o) return '<div class="hero"><small>אין חגים בסבב בשנה הקרובה</small></div>';
-  const h = HOLIDAY[o.k], st = b.status(o);
+  const b = store.board, next = b.tracked(TODAY).slice(0, HOLIDAY_CARDS);
+  if (!next.length) return '<div class="hero"><small>אין חגים בסבב בשנה הקרובה</small></div>';
+  return cardsHTML(next.map(heroCard));
+}
+
+function heroCard(o, i) {
+  const b = store.board, st = b.status(o);
 
   const past = b.occ.filter(x => x.k === o.k && x.n === o.n && x.date < o.date).slice(-4);
   const strip = past.map(x => {
@@ -23,16 +45,12 @@ export function heroHTML() {
     return '<span' + (a ? '' : ' class="unk"') + '><b style="--c:' + (a ? b.hostColor(a.host) : 'var(--line)') + '">' + esc(a ? b.hostLabel(a.host, a) : 'לא ידוע') + '</b>' + yearOf(x.date) + '</span>';
   }).join('');
 
-  const days = daysBetween(TODAY, gatheringDate(o.k, o.date));
-  const countdown = days <= 1 ? '<div class="cd"><b>' + (days <= 0 ? 'הערב' : 'מחר') + '</b></div>' : '<div class="cd"><b>' + days + '</b><span>ימים</span></div>';
-
   let btns;
   if (st?.done) btns = '<span class="saved">נשמר ביומן</span><button class="btn ghost edit-only" data-a="edit" data-id="' + esc(st.e.id) + '">שינוי</button>';
-  else if (st?.h) btns = '<button class="btn edit-only" data-a="confirm" ' + occData(o) + ' data-h="' + st.h + '">לאשר: ' + esc(b.atName(st.h)) + '</button><button class="btn ghost edit-only" data-a="occ" ' + occData(o) + '>בחירה אחרת</button>';
+  else if (st?.h) btns = '<button class="btn edit-only" data-a="confirm" ' + occData(o) + ' data-h="' + st.h + '">לאשר: ' + esc(b.atName(st.h)) + '</button><button class="btn ghost edit-only" data-a="occ" ' + occData(o) + '>שינוי</button>';
   else btns = '<button class="btn edit-only" data-a="occ" ' + occData(o) + '>לבחור איפה נהיה</button>';
 
-  const sub = h.parts ? nightLabel(o.k, o.n) + ' · ' : h.sub ? h.sub + ' · ' : '';
-  return '<div class="hero" style="--c:' + (st?.h ? b.hostColor(st.h) : 'var(--acc)') + '"><div class="hhead"><div><span class="kick">החג הבא</span><h2>' + h.n + '</h2><div class="when">' + sub + whenText(o.k, o.date) + '</div></div>' + countdown + '</div>' +
+  return '<div class="hero" style="--c:' + (st?.h ? b.hostColor(st.h) : 'var(--acc)') + '">' + heroHead(o, i) +
     '<div class="hbox"><div class="hlab">' + (st?.done ? 'התכנון שנקבע' : 'לפי הסבב') + '</div>' +
     '<div class="host"><i></i>' + (st?.h ? esc(b.atName(st.h, st.e)) : 'עוד לא ידוע') + '</div>' +
     (st?.done ? '' : '<div class="why">' + esc(st?.why || '') + '</div>') + '</div>' +
@@ -65,13 +83,9 @@ function weekendsHTML() {
 
 export function homeHTML() {
   const b = store.board;
-  const first = b.tracked(TODAY)[0];
-  const coming = b.upcoming(TODAY, 14).filter(o => o !== first && b.rule(o.k, o.n) !== 'none').slice(0, HOLIDAY_ROWS);
   const weddings = b.list.filter(e => e.cat === 'wed' && e.date >= TODAY).sort(byDate).slice(0, 3);
   return (b.cfg.demo ? '<p class="demo">מוצגים נתוני דוגמה. אפשר למחוק אותם במסך ההגדרות.</p>' : '') +
     weekendsHTML() +
-    '<section><div class="sh"><h3>החגים הבאים</h3><button class="link" data-a="table">טבלת כל השנים</button></div><div class="card">' +
-    (coming.length ? coming.map(occurrenceRow).join('') : '<p class="note">אין עוד חגים בסבב בשנה הקרובה</p>') + '</div></section>' +
     '<section><div class="sh"><h3>חתונות קרובות</h3><button class="link" data-a="weds">כל החתונות</button></div><div class="card">' +
     (weddings.length ? weddings.map(eventRow).join('') : '<p class="note" style="margin:12px 0">אין חתונות קרובות</p>') + '</div></section>';
 }

@@ -79,6 +79,13 @@ export async function addKids(page, ...names) {
 /** Waits until every change made so far has reached the (emulated) server, e.g. before a reload. */
 export const synced = page => page.evaluate(() => window.fsTest.synced());
 
+/** The profile menu (the avatar at the top). With an action: taps that item. */
+export async function menu(page, action) {
+  await page.locator('#me').click();
+  await expect(page.locator('.menu')).toBeVisible();
+  if (action) await page.locator(`.menu [data-a=${action}]`).click();
+}
+
 export const tab = (page, v) => page.locator(`nav [data-a=tab][data-v=${v}]`).click();
 export const toast = page => page.locator('#tmsg');
 

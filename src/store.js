@@ -27,7 +27,7 @@ class Store {
     this.members = {};
     // the screen's own choices (tab and history filters are remembered on this device)
     this.tab = 'home';
-    this.filters = { cat: 'all', hol: 'all', wed: 'up', view: 'list' };
+    this.filters = { cat: 'all', hol: 'all', wed: 'up', view: 'list', fam: 'all' };
     this.colorOpen = null;   // which family's colour palette is open in settings
     this.shabbatMonths = 1;  // how far back the history shows Shabbatot
     this.setup = null;       // filling in a board: { step: 1 | 2, from: 'new' | <tab to return to> }

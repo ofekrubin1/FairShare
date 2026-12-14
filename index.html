@@ -80,14 +80,16 @@
 </div></div>
 <div id="app">
 <div id="scr">
-<header><div class="wrap"><div class="top"><h1 dir="ltr">FairShare</h1><span class="tops"><span class="badge" id="mode"></span><button class="badge hat" id="hat" data-a="hats" hidden></button></span></div><div id="hero"></div></div></header>
+<header><div class="wrap"><div class="top"><h1 dir="ltr">FairShare</h1><span class="tops"><span class="badge" id="mode"></span><button class="avbtn" id="me" data-a="menu" aria-haspopup="menu" hidden></button></span></div><div id="hero"></div></div></header>
 <main class="wrap" id="view"><p class="empty">טוען נתונים…</p></main>
 </div>
-<nav><div class="wrap">
-<button class="fab" id="fab" aria-label="הוספת אירוע" data-a="new">+</button>
-<button data-a="tab" data-v="home" aria-current="page">תכנון</button>
-<button data-a="tab" data-v="log">מה היה</button>
-<button data-a="tab" data-v="set">הגדרות</button>
+<nav><div class="wrap navw">
+<div class="tabs">
+<button data-a="tab" data-v="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.6" class="fill"/></svg><span class="lb">תכנון</span></button>
+<button data-a="tab" data-v="log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5V8h3.5"/><path d="M12 8v4.3l3 1.8"/></svg><span class="lb">מה היה</span></button>
+<button data-a="tab" data-v="set"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.3"/><circle cx="9" cy="17" r="2.3"/></svg><span class="lb">הגדרות</span></button>
+</div>
+<button class="fab" id="fab" aria-label="הוספת אירוע" data-a="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 </div></nav>
 </div>
 <div id="ovl"></div>

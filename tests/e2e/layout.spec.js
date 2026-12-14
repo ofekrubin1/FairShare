@@ -14,7 +14,7 @@ for (const kind of ['kids', 'parents']) {
     await expectNoSideScroll(page);
 
     await tab(page, 'home');
-    await expect(page.locator('#hero .hero h2')).toBeVisible();
+    await expect(page.locator('#hero .hero h2').first()).toBeVisible();
     await expectNoSideScroll(page);
     await tab(page, 'log');
     await expect(page.locator('#view .row').first()).toBeVisible();

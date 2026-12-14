@@ -18,9 +18,13 @@ import {
 } from 'firebase/firestore';
 import { isoLocal } from './lib/dates.js';
 
+// On the app's own Firebase Hosting address, sign in through that same address (its /__/auth/ pages).
+// Safari on iPhone blocks storage shared across sites, so a sign-in finished on firebaseapp.com never
+// reached the app on web.app: the user landed back on the welcome screen, still signed out.
+const hostingDomain = /\.(web\.app|firebaseapp\.com)$/.test(location.hostname) ? location.host : '';
 const config = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  authDomain: hostingDomain || import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,

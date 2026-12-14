@@ -8,7 +8,8 @@ import { kidsDemo, parentsDemo } from '../lib/demo.js';
 import { store } from '../store.js';
 import { $, closeSheet, esc, scrollTop, showSheet, toast } from './dom.js';
 import { closeForm, formAction, formDateChanged, openForm, openOccurrence, submitForm } from './form.js';
-import { shareText } from './views/settings.js';
+import { ROLES, shareText } from './views/settings.js';
+import { HATS } from './views/onboard.js';
 import { KIDS_CYCLE, PARENTS_CYCLE, nextIn } from './views/setup.js';
 
 const goTo = (tab, filters) => { store.tab = tab; if (filters) Object.assign(store.filters, filters); store.saveUI(); store.changed(); scrollTop(); };
@@ -33,7 +34,19 @@ const OPEN = {
     login().catch(e => { console.error(e); if (e?.code !== 'auth/popup-closed-by-user' && e?.code !== 'auth/cancelled-popup-request') toast('ההתחברות לא הצליחה, נסו שוב'); })
       .finally(() => { t.disabled = false; });
   },
-  logout() { logout(); },
+  logout() { closeSheet(); logout(); },
+  /** The profile menu: who is signed in, which board is open, switching boards and signing out. */
+  menu() {
+    const u = store.authUser || {}, b = store.board, open = store.phase === 'ready';
+    const name = u.displayName || u.email || '';
+    $('#ovl').innerHTML = '<div class="ov mov" data-a="close"><div class="menu" role="menu" aria-label="הפרופיל שלי">' +
+      '<div class="mhead"><span class="av" aria-hidden="true">' + esc(name.trim()[0] || '?') + '</span><span class="nm">' + esc(u.displayName || '') + '<span>' + esc(u.email || '') + '</span></span></div>' +
+      (open ? '<div class="mboard"><span>' + HATS[b.kind].board + '</span><b>' + esc(b.label) + '</b><span>ההרשאה שלך: ' + esc(ROLES[store.role] || '') + '</span></div>' : '') +
+      (store.hasManyBoards && store.phase !== 'choose' ? '<button class="mi" role="menuitem" data-a="hats">מעבר ללוח אחר</button>' : '') +
+      (store.phase !== 'onboard' ? '<button class="mi" role="menuitem" data-a="addboard">לוח נוסף</button>' : '') +
+      '<button class="mi dz" role="menuitem" data-a="logout">התנתקות</button></div></div>';
+    $('#ovl .mi')?.focus();
+  },
   reload() { location.reload(); },
   /** A new board of the chosen kind, then the setup steps. */
   create(t, ev, kind) {
@@ -61,6 +74,9 @@ const VIEW = {
   fcat(t, ev, v) { Object.assign(store.filters, { cat: v, hol: 'all' }); store.shabbatMonths = 1; store.saveUI(); store.changed(); },
   shmore() { store.shabbatMonths += 3; store.changed(); },
   fwed(t, ev, v) { store.filters.wed = v; store.saveUI(); store.changed(); },
+  ffam(t, ev, v) { store.filters.fam = v; store.shabbatMonths = 1; store.saveUI(); store.changed(); },
+  /** The dots under the holiday cards: show that card. */
+  hgo(t, ev, v) { $('#hero .heros')?.children[+v]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); },
   weds() { goTo('log', { view: 'list', cat: 'wed', wed: 'up' }); },
   events() { goTo('log', { view: 'list', cat: 'all' }); },
   table() { goTo('log', { view: 'table' }); },

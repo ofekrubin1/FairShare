@@ -6,7 +6,7 @@ import { emptyHTML, heroHTML, homeHTML } from './views/home.js';
 import { parentsHeroHTML, parentsHomeHTML } from './views/parents-home.js';
 import { historyHTML } from './views/history.js';
 import { parentsSettingsHTML, settingsHTML } from './views/settings.js';
-import { HATS, chooseHTML, onboardHTML } from './views/onboard.js';
+import { chooseHTML, onboardHTML } from './views/onboard.js';
 import { setupHTML } from './views/setup.js';
 
 /* Re-drawing the screen replaces its elements, so it waits while that would get in someone's way:
@@ -24,6 +24,15 @@ addEventListener('pointercancel', release, true);
 addEventListener('blur', release);
 addEventListener('focusout', () => setTimeout(catchUp, 0), true);
 
+/** The dot under the holiday cards that matches the card in view. */
+export function markCard(cards) {
+  const first = cards.children[0];
+  if (!first) return;
+  const i = Math.round(Math.abs(cards.scrollLeft) / (first.offsetWidth + 10));
+  cards.parentElement.querySelectorAll('.hdots button').forEach((d, j) => d.classList.toggle('on', j === i));
+}
+addEventListener('scroll', e => { if (e.target.classList?.contains('heros')) markCard(e.target); }, true);
+
 const NAV = { kids: { home: 'תכנון', log: 'מה היה', set: 'הגדרות' }, parents: { home: 'אצלנו', log: 'מה היה', set: 'הגדרות' } };
 
 export function render() {
@@ -31,10 +40,10 @@ export function render() {
   const s = store, b = s.board, body = document.body, kind = b.kind;
 
   $('#mode').textContent = s.phase === 'ready' && s.readOnly ? 'צפייה בלבד' : s.stale ? 'לא מחובר' : '';
-  const hat = $('#hat');
-  hat.hidden = !(s.phase === 'ready' && s.hasManyBoards);
-  hat.textContent = HATS[kind].short + ' ⇄';
-  hat.setAttribute('aria-label', 'כובע: ' + HATS[kind].name + '. החלפת כובע');
+  const me = $('#me'), u = s.authUser;
+  me.hidden = !u || s.phase === 'out' || s.phase === 'boot';
+  me.textContent = (u?.displayName || u?.email || '?').trim()[0] || '?';
+  me.setAttribute('aria-label', 'הפרופיל שלי' + (u?.displayName ? ': ' + u.displayName : ''));
   body.classList.toggle('ro', s.readOnly);
   body.classList.toggle('gate', s.phase !== 'ready');
   const out = s.phase === 'out';
@@ -47,10 +56,14 @@ export function render() {
   const tab = s.tab === 'setup' && !s.setup ? 'home' : s.tab;
   body.dataset.tab = tab;
   body.dataset.kind = kind;
+  // The holiday cards swipe sideways: keep the card in view when the screen is re-drawn.
+  const swiped = $('#hero .heros')?.scrollLeft || 0;
   $('#hero').innerHTML = tab === 'home' && s.phase === 'ready' ? (kind === 'parents' ? parentsHeroHTML() : heroHTML()) : '';
+  const cards = $('#hero .heros');
+  if (cards) { cards.scrollLeft = swiped; markCard(cards); }
   document.querySelectorAll('nav button[data-v]').forEach(btn => {
     btn.setAttribute('aria-current', btn.dataset.v === tab ? 'page' : 'false');
-    btn.textContent = NAV[kind][btn.dataset.v];
+    btn.querySelector('.lb').textContent = NAV[kind][btn.dataset.v];
   });
 
   if (s.phase === 'out' || s.phase === 'boot') return;

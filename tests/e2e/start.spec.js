@@ -1,5 +1,5 @@
 // The landing page, signing in and out, and the start screen.
-import { test, expect, signIn } from './helpers.js';
+import { test, expect, signIn, newBoard, menu } from './helpers.js';
 
 test('landing page, sign in, and sign out from the start screen', async ({ page }) => {
   await page.goto('/');
@@ -9,14 +9,26 @@ test('landing page, sign in, and sign out from the start screen', async ({ page 
   await signIn(page, 'רותי');
   await expect(page.locator('#view h3')).toHaveText('שלום רותי!');
   await expect(page.locator('#view .hatc')).toHaveCount(2);
-  await expect(page.locator('.hatc[data-v=kids]')).toContainText('זוג עם שני סבבים');
-  await expect(page.locator('.hatc[data-v=parents]')).toContainText('הורים מארחים');
+  await expect(page.locator('.hatc[data-v=kids]')).toContainText('אנחנו זוג');
+  await expect(page.locator('.hatc[data-v=parents]')).toContainText('אנחנו ההורים');
   await expect(page.locator('nav')).toBeHidden();
   await expect(page.locator('#fab')).toBeHidden();
 
   await page.locator('#view [data-a=logout]').click();
   await expect(page.locator('body')).toHaveClass(/out/);
   await expect(page.locator('.gbtn')).toBeVisible();
+});
+
+test('the profile menu: who is signed in, which board, and signing out', async ({ page }) => {
+  await newBoard(page, 'kids', 'מיכל');
+  await page.locator('[data-a=setupdone]').click();
+  await menu(page);
+  await expect(page.locator('.menu .mhead')).toContainText('מיכל');
+  await expect(page.locator('.menu .mhead')).toContainText('@');
+  await expect(page.locator('.menu .mboard')).toContainText('ההרשאה שלך: מנהל');
+  await page.locator('.menu [data-a=logout]').click();
+  await expect(page.locator('body')).toHaveClass(/out/);
+  await expect(page.locator('.menu')).toHaveCount(0);
 });
 
 test('a wrong join code is explained, not silently ignored', async ({ page }) => {

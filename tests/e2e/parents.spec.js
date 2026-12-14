@@ -52,7 +52,7 @@ test('setup: who is in the family, removing one, and the grid per child family',
 
 test('the next holiday: who is expected, confirm the list, undo, and edit', async ({ page }) => {
   await parentsBoard(page, { history: true });
-  const hero = page.locator('#hero .hero');
+  const hero = page.locator('#hero .hero').first();
   await expect(hero.locator('.host')).toHaveText('1 מתוך 2 משפחות אצלנו');
   await expect(hero.locator('.ktag.plan')).toHaveText('יואב ומיכל');
   await expect(hero.locator('.ktag.out')).toHaveText('דנה ורון');
@@ -74,7 +74,7 @@ test('the next holiday: who is expected, confirm the list, undo, and edit', asyn
   await expect(hero.locator('.saved')).toBeVisible();
 
   // the history table shows who came
-  await page.locator('#view [data-a=table]').click();
+  await page.locator('#hero [data-a=table]').click();
   await expect(page.locator('#view table .kdots i').first()).toBeVisible();
   await expect(page.locator('#view .legend')).toContainText('דנה ורון');
 });
@@ -145,7 +145,6 @@ test('birthdays, events and holidays in the sheet (no weddings here)', async ({ 
 test('settings: family names, colours and rules (everyone / not in the rotation)', async ({ page }) => {
   await parentsBoard(page);
   await tab(page, 'set');
-  await expect(page.locator('#view .hatline')).toContainText('הורים מארחים');
   const kidName = page.locator('#view .famrow input').nth(1);
   const id = (await kidName.getAttribute('id')).slice(3);
   await typeAndLeave(page, '#fn-' + id, 'דנה ורון כהן');
@@ -158,7 +157,7 @@ test('settings: family names, colours and rules (everyone / not in the rotation)
   const n = await rules.count();
   for (let i = 0; i < n; i++) await rules.nth(i).selectOption('all');
   await tab(page, 'home');
-  await expect(page.locator('#hero .host')).toHaveText('כל הילדים אצלנו');
+  await expect(page.locator('#hero .hero').first().locator('.host')).toHaveText('כל הילדים אצלנו');
   await expect(page.locator('#hero')).toContainText('דנה ורון כהן');
 
   // nothing in the rotation
@@ -197,5 +196,6 @@ test('sample data, the share message, and wiping it all', async ({ page }) => {
   await page.locator('.sheet [data-a=wipeok]').click();
   await expect(toast(page)).toHaveText('כל הנתונים נמחקו');
   await expect(page.locator('#view')).toContainText('עוד אין משפחות');
-  await expect(page.locator('#fn-hosts')).toHaveValue('המשפחה שלנו');
+  await expect(page.locator('#fn-hosts')).toHaveValue(''); // a name the app filled in: the field starts empty
+  await expect(page.locator('#fn-hosts')).toHaveAttribute('placeholder', 'השם שלנו');
 });

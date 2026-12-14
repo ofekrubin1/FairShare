@@ -4,8 +4,8 @@ import { esc } from '../dom.js';
 
 /** The two ways to use the app. */
 export const HATS = {
-  kids: { name: 'זוג עם שני סבבים', short: 'זוג', icon: '⇄', text: 'איפה אנחנו בכל חג ושבת, בסבב בין המשפחה שלי לשל בן/בת הזוג' },
-  parents: { name: 'הורים מארחים', short: 'הורים', icon: '⌂', text: 'מי מהילדים מגיע אלינו בכל חג, שבת, יום הולדת ואירוע' },
+  kids: { name: 'אנחנו זוג', board: 'לוח של זוג', short: 'זוג', icon: '⇄', text: 'החגים והשבתות מתחלקים בין המשפחה שלי לשל בן/בת הזוג. זוכרים איפה הייתם ומי הבא בתור.' },
+  parents: { name: 'אנחנו ההורים', board: 'לוח של הורים מארחים', short: 'הורים', icon: '⌂', text: 'הילדים הנשואים מגיעים אלינו לחגים ולשבתות. זוכרים מי היה אצלנו ומי צפוי להגיע.' },
 };
 
 const hatCard = (kind, action, extra = '') =>
@@ -16,8 +16,8 @@ export function onboardHTML() {
   const first = (store.authUser?.displayName || '').split(' ')[0];
   const adding = Boolean(store.returnTo) || Object.keys(store.boards).length > 0;
   return '<div class="card pad" style="margin-top:30px">' +
-    (adding ? '<h3 style="font-size:26px">לוח נוסף</h3><p>עוד כובע במשפחה? פותחים לוח חדש, או מצטרפים עם קוד.</p>'
-      : '<h3 style="font-size:26px">' + (first ? 'שלום ' + esc(first) + '!' : 'ברוכים הבאים!') + '</h3><p>איך תשתמשו ב־FairShare? אפשר להוסיף את הכובע השני גם אחר כך.</p>') +
+    (adding ? '<h3 style="font-size:26px">לוח נוסף</h3><p>פותחים לוח חדש, או מצטרפים ללוח של בן משפחה עם קוד.</p>'
+      : '<h3 style="font-size:26px">' + (first ? 'שלום ' + esc(first) + '!' : 'ברוכים הבאים!') + '</h3><p>מה מתאר אתכם?</p>') +
     '<div class="hats">' + hatCard('kids', 'create') + hatCard('parents', 'create') + '</div>' +
     joinFormHTML() +
     '<div class="btns" style="margin-top:8px">' + (adding ? '<button class="link" data-a="back">חזרה ללוח</button>' : '<button class="link" data-a="logout">התנתקות</button>') + '</div></div>';
@@ -35,9 +35,9 @@ export function chooseHTML() {
   const card = hid => {
     const info = store.boardInfo[hid], kind = info?.kind || store.boards[hid];
     return '<button class="hatc" data-a="pick" data-v="' + esc(hid) + '"><span class="hico" aria-hidden="true">' + HATS[kind].icon + '</span>' +
-      '<span class="htx"><b>' + HATS[kind].name + '</b><span>' + esc(info?.title || 'טוען…') + '</span></span></button>';
+      '<span class="htx"><b>' + esc(info?.title || 'טוען…') + '</b><span>' + HATS[kind].board + (hid === store.returnTo ? ' · פתוח עכשיו' : '') + '</span></span></button>';
   };
-  return '<div class="card pad" style="margin-top:30px"><h3 style="font-size:26px">באיזה כובע נכנסים?</h3><p>אתם בכמה לוחות. אפשר להחליף בכל רגע מהכפתור למעלה.</p>' +
+  return '<div class="card pad" style="margin-top:30px"><h3 style="font-size:26px">איזה לוח לפתוח?</h3><p>אתם בכמה לוחות, למשל הלוח שלכם והלוח של ההורים. אפשר לעבור ביניהם בכל רגע מהתפריט שבתמונת הפרופיל.</p>' +
     '<div class="hats">' + ids.map(card).join('') + '</div>' +
     '<div class="btns" style="margin-top:12px">' + (store.returnTo ? '<button class="link" data-a="back">ביטול</button>' : '') +
     '<button class="link" data-a="addboard">לוח נוסף</button><button class="link" data-a="logout">התנתקות</button></div></div>';
