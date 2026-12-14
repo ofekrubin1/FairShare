@@ -311,3 +311,13 @@ test('Independence Day is in the rotation by default', async ({ page }) => {
   await tab(page, 'set');
   await expect(page.locator('#view select[data-rule=atz]')).not.toHaveValue('none');
 });
+
+test('sample data on the test server: in settings even with data, asking before it replaces it', async ({ page }) => {
+  await coupleBoard(page, { history: true });
+  await tab(page, 'set');
+  await page.locator('#view [data-a=demo]').click();
+  await expect(page.locator('.sheet h2')).toHaveText('לטעון נתוני דוגמה?');
+  await page.locator('.sheet [data-a=demook]').click();
+  await expect(toast(page)).toHaveText(/נטענו \d+ רישומים לדוגמה/);
+  await expect(page.locator('#view [data-a=demo]')).toBeVisible(); // still there for another go
+});

@@ -159,7 +159,15 @@ const EDIT = {
   col(t, ev, v) { store.colorOpen = null; store.putConfig(colorChange(t.dataset.h, { c: v })); },
   mkcode() { if (!store.isAdmin) return; rotateCode(store.hid, store.board.cfg.code).then(() => toast('נוצר קוד חדש. הקוד הקודם כבר לא עובד')).catch(e => store.failWrite(e)); },
   rmmem(t) { removeMember(store.hid, t.dataset.id).then(() => toast('המשתתף הוסר')).catch(e => store.failWrite(e)); },
-  async demo() {
+  /** Sample data (test server only). Over a board that already has data: ask, then replace it. */
+  demo() {
+    if (!store.board.list.length) return EDIT.demook();
+    closeForm();
+    showSheet('<div class="sheet"><h2>לטעון נתוני דוגמה?</h2><p>מה שרשום עכשיו בלוח יימחק ויוחלף בנתוני הדוגמה.</p><div class="acts"><button class="btn ghost" data-a="close">ביטול</button><button class="btn" data-a="demook">טעינה</button></div></div>');
+  },
+  async demook() {
+    closeSheet();
+    if (store.board.list.length && !(await store.deleteAllEvents())) return;
     const { cfg, events } = (parents() ? parentsDemo : kidsDemo)(store.board.occ, TODAY);
     store.putConfig(cfg);
     if (await store.putEvents(events)) toast('נטענו ' + events.length + ' רישומים לדוגמה');
