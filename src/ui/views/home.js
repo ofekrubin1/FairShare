@@ -28,8 +28,8 @@ export function heroHead(o, i) {
 
 export function countdownHTML(o) {
   const days = daysBetween(TODAY, gatheringDate(o.k, o.date));
-  // A small calendar page: a coloured band on top, the count below.
-  return days <= 1 ? '<div class="cd"><i>בקרוב</i><b class="w">' + (days <= 0 ? 'הערב' : 'מחר') + '</b></div>' : '<div class="cd"><i>עוד</i><b>' + days + '</b><span>ימים</span></div>';
+  // Just a big number and "ימים": no box (the owner's pick).
+  return days <= 1 ? '<div class="cd"><b class="w">' + (days <= 0 ? 'הערב' : 'מחר') + '</b></div>' : '<div class="cd"><b>' + days + '</b><span>ימים</span></div>';
 }
 
 /** The cards at the top: the next holidays in the rotation. */
