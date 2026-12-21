@@ -76,7 +76,6 @@ export function dataLinksHTML() {
   const links = [
     '<button class="link" data-a="setup" data-v="2">השלמת היסטוריה</button>',
     SAMPLE_DATA ? '<button class="link" data-a="demo">טעינת נתוני דוגמה</button>' : '', // test server only
-    store.isAdmin && store.board.kind === 'kids' ? '<label class="link" tabindex="0">ייבוא מהגרסה הקודמת<input type="file" id="imp" accept=".json,application/json" hidden></label>' : '',
     store.isAdmin ? '<button class="link dz" data-a="wipe">מחיקת כל הנתונים</button>' : '',
   ].filter(Boolean);
   return '<div class="foot edit-only">' + links.join('<span aria-hidden="true">·</span>') + '</div>';

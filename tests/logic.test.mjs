@@ -5,7 +5,7 @@ import { addDays, fridayOf, isFriday, weekday } from '../src/lib/dates.js';
 import { buildOccurrences, holidayName, onGatheringCandle, rotationRows } from '../src/lib/holidays.js';
 import { predictAlternating } from '../src/lib/rotation.js';
 import { KidsBoard } from '../src/lib/board.js';
-import { eventsFromBackup, normalizeEvent } from '../src/lib/events.js';
+import { normalizeEvent } from '../src/lib/events.js';
 
 const OCC = buildOccurrences(2022, 2030);
 const first = (k, n, year) => OCC.find(o => o.k === k && o.n === n && o.date.startsWith(String(year)));
@@ -69,11 +69,9 @@ test('kids board: settings are completed with defaults', () => {
   assert.equal(b.fam('B').n, 'משפחה ב׳');
 });
 
-test('events: old shapes and backups', () => {
+test('events: old shapes', () => {
   assert.deepEqual(normalizeEvent({ cat: 'hol', hol: 'pes7' }), { cat: 'hol', hol: 'pes', n: 2 });
   assert.equal(normalizeEvent({ cat: 'oth' }).cat, 'fam');
-  const list = eventsFromBackup([{ id: 'a/b', cat: 'shab', date: '2026-01-02', host: 'A', junk: 1 }, { id: 'x', cat: 'nope', date: '2026-01-02' }, { id: 'y', cat: 'shab', date: 'bad' }]);
-  assert.deepEqual(list, [{ id: 'a_b', cat: 'shab', date: '2026-01-02', host: 'A' }]);
 });
 
 /* ---------- the hosting parents' board ---------- */

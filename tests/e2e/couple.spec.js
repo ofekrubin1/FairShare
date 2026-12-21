@@ -1,5 +1,5 @@
 // The couple's board (two rotations): setup, the history grid, the plan, the sheet, history, settings, data.
-import { test, expect, newBoard, typeAndLeave, tab, toast, fillLatestYear, gridRow, openSheet, SAMPLE_IMPORT, THIS_YEAR, synced, slideDelete } from './helpers.js';
+import { test, expect, newBoard, typeAndLeave, tab, toast, fillLatestYear, gridRow, openSheet, THIS_YEAR, synced, slideDelete } from './helpers.js';
 
 /** A couple's board named לוי / כהן, past setup. */
 async function coupleBoard(page, { history = false } = {}) {
@@ -280,12 +280,6 @@ test('data: sample data, wipe everything, and import from the old version', asyn
   await expect(toast(page)).toHaveText('כל הנתונים נמחקו');
   await tab(page, 'home');
   await expect(page.locator('#view .tip [data-a=demo]')).toBeVisible(); // nothing logged: the reminder offers sample data too
-
-  await tab(page, 'set');
-  await page.locator('#imp').setInputFiles(SAMPLE_IMPORT);
-  await expect(toast(page)).toHaveText('יובאו 55 רישומים');
-  await tab(page, 'log');
-  await expect(page.locator('#view .row').first()).toBeVisible();
 });
 
 test('history can wait: skip it, a reminder on the plan opens it, and ✕ hides the reminder for good', async ({ page }) => {

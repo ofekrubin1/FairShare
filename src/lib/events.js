@@ -23,13 +23,3 @@ export function normalizeEvent(e) {
   return e;
 }
 
-/** Events from a backup file: only well-formed ones, only known fields, safe ids. */
-export function eventsFromBackup(list) {
-  return (Array.isArray(list) ? list : [])
-    .filter(e => e && typeof e.id === 'string' && /^\d{4}-\d\d-\d\d$/.test(e.date || '') && CATEGORY_NAME[e.cat])
-    .map(e => {
-      const o = { id: e.id.replace(/[^\w-]/g, '_') };
-      for (const k of EVENT_KEYS) if (e[k] !== undefined) o[k] = e[k];
-      return normalizeEvent(o);
-    });
-}

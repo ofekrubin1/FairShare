@@ -180,7 +180,6 @@ test('sample data, the share message, and wiping it all', async ({ page }) => {
   await page.locator('[data-a=setupdone]').click();
   await expect(page.locator('#hero')).toContainText('מי הילדים?');
   await tab(page, 'set');
-  await expect(page.locator('#imp')).toHaveCount(0); // importing the old version is for couples only
   await page.locator('#view [data-a=demo]').click();
   await expect(toast(page)).toHaveText(/נטענו \d+ רישומים לדוגמה/);
   await expect(page.locator('#fn-hosts')).toHaveValue('סבא וסבתא כהן');

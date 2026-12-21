@@ -3,7 +3,7 @@ import { configured, login, logout, createHousehold, joinWithCode, setRole, remo
 import { TODAY } from '../lib/dates.js';
 import { KidsBoard } from '../lib/board.js';
 import { KINDS } from '../lib/boards.js';
-import { eventsFromBackup, newEvent, newId } from '../lib/events.js';
+import { newEvent, newId } from '../lib/events.js';
 import { kidsDemo, parentsDemo } from '../lib/demo.js';
 import { store } from '../store.js';
 import { $, AVATAR, closeSheet, esc, scrollTop, showSheet, toast } from './dom.js';
@@ -221,15 +221,6 @@ function addKid() {
   store.putConfig({ kids: [...b.kids, { id: 'g' + newId(), n, c: b.nextColor() }] });
 }
 
-async function importBackup(file) {
-  try {
-    const d = JSON.parse(await file.text());
-    const events = eventsFromBackup(d.events);
-    if (d.cfg) { const c = KidsBoard.fixCfg(d.cfg); store.putConfig({ fam: c.fam, rules: c.rules }); }
-    if (await store.putEvents(events)) toast('יובאו ' + events.length + ' רישומים');
-  } catch (e) { console.error(e); toast('הקובץ לא תקין'); }
-}
-
 export function listen() {
   document.addEventListener('click', ev => {
     const t = ev.target.closest('[data-a]');
@@ -255,7 +246,6 @@ export function listen() {
     if (t.tagName === 'SELECT') t.blur(); // a choice is made: let the screen update (it waits while a field has focus)
     if (t.id === 'fhol') { store.filters.hol = t.value; store.saveUI(); store.changed(); return; }
     if (t.id === 'f-date') { formDateChanged(); return; }
-    if (t.id === 'imp' && t.files?.[0]) { importBackup(t.files[0]); t.value = ''; return; }
     if (t.dataset.rule) { store.putConfig({ ['rules.' + t.dataset.rule]: t.value }); return; }
     if (t.dataset.hann) { store.putConfig({ hanN: +t.value }); return; }
     if (t.dataset.role) { const id = t.dataset.role; setRole(store.hid, id, t.value).then(() => toast('ההרשאה עודכנה')).catch(e => store.failWrite(e)); return; }

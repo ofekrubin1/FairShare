@@ -1,9 +1,7 @@
 // Shared steps for the end-to-end tests: fresh test accounts, opening boards, the history grid.
 import { test as base, expect } from '@playwright/test';
-import { fileURLToPath } from 'node:url';
 
 export { expect };
-export const SAMPLE_IMPORT = fileURLToPath(new URL('../sample-import.json', import.meta.url));
 export const THIS_YEAR = new Date().getFullYear();
 
 const RUN = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
