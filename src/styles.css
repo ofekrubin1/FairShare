@@ -173,7 +173,7 @@ header{background:linear-gradient(180deg,light-dark(#fbefe9,#2a1f23) 0%,light-da
   box-shadow:0 10px 30px -12px color-mix(in srgb,var(--acc) 30%,transparent)}
 /* the days left: a big number, no box */
 .cd{flex:none;padding-top:2px;text-align:center;line-height:1}
-.cd b{display:block;font:400 34px/1 "Secular One",Rubik,sans-serif;color:var(--acc)}
+.cd b{display:block;font:400 34px/1 "Secular One",Rubik,sans-serif;color:color-mix(in srgb,var(--c,var(--acc)) 82%,light-dark(#000,#fff))}
 .cd b.w{font-size:24px}
 .cd span{display:block;margin-top:3px;font-size:12px;letter-spacing:.3px;color:var(--mut)}
 .hhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
